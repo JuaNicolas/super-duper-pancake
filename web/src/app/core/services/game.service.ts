@@ -112,12 +112,12 @@ export class GameService {
     if (state.phase !== 'deck-selection') throw new Error('Set up your teams first.');
     if (!validDeck(deck) || deck.cards.length < 50)
       throw new Error('Choose a deck with at least 50 unique cards.');
-    const cards = shuffleCards(structuredClone(deck.cards)).slice(0, 50);
+    const originalDeck = shuffleCards(structuredClone(deck.cards)).slice(0, 50);
     this.commit({
       ...state,
       phase: 'playing',
-      deck: cards,
-      remainingCardIds: cards.map((card) => card.id),
+      deck: originalDeck,
+      remainingCardIds: originalDeck.map((card) => card.id),
     });
   }
 

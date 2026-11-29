@@ -1,5 +1,29 @@
 @if (game.state(); as state) {
-  @if (state.turn) {
+  @if (countdown(); as step) {
+    <section
+      class="turn-countdown"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Turn countdown"
+      aria-describedby="countdown-hint"
+      cdkTrapFocus
+    >
+      <p class="countdown-label">Get ready</p>
+      <div
+        #countdownValue
+        class="countdown-value"
+        tabindex="0"
+        aria-live="assertive"
+        aria-atomic="true"
+      >
+        <!-- Recreate the numeral to restart its entry animation at each step. -->
+        @for (value of [step]; track value.toString()) {
+          <span class="countdown-number">{{ value }}</span>
+        }
+      </div>
+      <p id="countdown-hint">The timer has not started yet.</p>
+    </section>
+  } @else if (state.turn) {
     <div class="turn-header">
       <div>
         <p class="eyebrow">
@@ -112,7 +136,8 @@
             }}
           </p>
           <p id="handoff-clock" class="muted">
-            Cards stay hidden and the 60-second timer starts only when you press Start Turn.
+            Press Start Turn for a 3-second countdown. Cards stay hidden and the 60-second timer
+            starts after GO!
           </p>
           <button
             mat-flat-button

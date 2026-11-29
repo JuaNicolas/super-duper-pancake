@@ -1,0 +1,126 @@
+:host {
+  display: block;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.round-complete {
+  text-align: center;
+  animation: round-arrive 400ms ease-out;
+}
+
+.round-complete .lead {
+  margin: 0 auto 1.5rem;
+}
+
+.completion-badge {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100px;
+  height: 100px;
+  margin: 1rem auto;
+  border: 2px solid #e2ddef;
+  border-radius: 50%;
+  background: #eee5ff;
+  color: #5125a1;
+  font-size: 2rem;
+  font-weight: 800;
+  animation: round-celebrate 600ms ease-out;
+}
+
+.completion-badge span {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.team-statistics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.team-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.score-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+
+.score-metrics dt {
+  color: #625c73;
+  font-size: 0.9rem;
+}
+
+.score-metrics dd {
+  margin: 0.5rem 0 0;
+  color: #5125a1;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.guessed-cards ul {
+  padding-left: 1.25rem;
+  line-height: 1.8;
+}
+
+.next-round-card {
+  height: auto;
+  background: linear-gradient(135deg, #fff, #f0e7ff);
+  overflow-wrap: anywhere;
+}
+
+.next-round-card h2 {
+  font-size: 1.75rem;
+}
+
+.start-next-round {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 0.5rem;
+  font-size: 1.1rem;
+}
+
+@keyframes round-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes round-celebrate {
+  from {
+    transform: scale(0.9);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 600px) {
+  .team-statistics {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round-complete,
+  .completion-badge {
+    animation: none;
+  }
+}

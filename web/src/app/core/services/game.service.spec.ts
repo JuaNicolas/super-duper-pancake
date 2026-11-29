@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { Deck, GameState, Team } from '../models/game.models';
+import { CharacterCard, Deck, GameState, Team } from '../models/game.models';
 import { GAME_STORAGE_KEY, GameService } from './game.service';
 import { StorageService } from './storage.service';
 import { TimerService } from './timer.service';
@@ -55,10 +55,10 @@ describe('GameService', () => {
     vi.useRealTimers();
   });
 
-  function ready(): void {
+  function ready(sourceDeck: Deck = deck): void {
     game.newGame();
     game.setupTeams(teams);
-    game.startGame(deck);
+    game.startGame(sourceDeck);
   }
 
   function reload(): GameService {
@@ -251,23 +251,33 @@ describe('GameService', () => {
   it('uses exactly the same 50 cards for all rounds and scores once per round', () => {
     const sound = vi.spyOn(TestBed.inject(TurnSoundService), 'play');
     ready();
+    const originalDeck = structuredClone(game.state()!.deck);
     const fixed = game
       .state()!
       .deck.map((card) => card.id)
       .sort();
     finishRound();
+    expect([...game.state()!.turns.at(-1)!.correctCardIds].sort()).toEqual(fixed);
+    expect(game.state()!.deck).toEqual(originalDeck);
     expect(game.state()!.phase).toBe('round-summary');
     expect(timer.running()).toBe(false);
     expect(game.scores()[0].rounds).toEqual([50, 0, 0]);
-    expect(reload().state()!.phase).toBe('round-summary');
+    game = reload();
+    expect(game.state()!.phase).toBe('round-summary');
+    expect(game.state()!.deck).toEqual(originalDeck);
     game.nextRound();
     expect([...game.state()!.remainingCardIds].sort()).toEqual(fixed);
     expect(() => game.nextRound()).toThrow();
     finishRound();
+    expect([...game.state()!.turns.at(-1)!.correctCardIds].sort()).toEqual(fixed);
+    expect(game.state()!.deck).toEqual(originalDeck);
     expect(game.scores()[1].rounds).toEqual([0, 50, 0]);
+    game = reload();
     game.nextRound();
     expect([...game.state()!.remainingCardIds].sort()).toEqual(fixed);
     finishRound();
+    expect([...game.state()!.turns.at(-1)!.correctCardIds].sort()).toEqual(fixed);
+    expect(game.state()!.deck).toEqual(originalDeck);
     expect(game.state()!.phase).toBe('finished');
     expect(game.scores().map((score) => score.total)).toEqual([100, 50]);
     expect(timer.running()).toBe(false);
@@ -275,6 +285,36 @@ describe('GameService', () => {
     expect(() => game.nextRound()).toThrow();
     expect(reload().state()!.phase).toBe('finished');
     expect(sound).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original selection across all rounds when the source deck is edited', () => {
+    const sourceDeck = structuredClone(deck);
+    ready(sourceDeck);
+    const originalDeck = structuredClone(game.state()!.deck);
+    const originalIds = originalDeck.map((card) => card.id).sort();
+    for (const card of sourceDeck.cards) {
+      card.id = `replacement-${card.id}`;
+      card.name = `Edited ${card.name}`;
+    }
+    sourceDeck.cards.push({ id: 'new-card', name: 'New character' });
+
+    for (let round = 1; round <= 3; round++) {
+      expect(game.state()!.round).toBe(round);
+      expect(game.state()!.deck).toEqual(originalDeck);
+      expect([...game.state()!.remainingCardIds].sort()).toEqual(originalIds);
+      game.startTurn();
+      const displayed: CharacterCard[] = [];
+      for (let index = 0; index < 50; index++) {
+        displayed.push(game.currentCard()!);
+        game.correct();
+      }
+      expect(displayed.sort((a, b) => a.id.localeCompare(b.id))).toEqual(
+        [...originalDeck].sort((a, b) => a.id.localeCompare(b.id)),
+      );
+      game = reload();
+      expect(game.state()!.deck).toEqual(originalDeck);
+      if (round < 3) game.nextRound();
+    }
   });
 
   it.each([2, 3])(

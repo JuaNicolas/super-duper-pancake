@@ -82,6 +82,7 @@ describe('Gameplay controls', () => {
   }
 
   it('enables sound on start and offers to enable it for a restored turn', () => {
+    vi.useFakeTimers();
     const sound = TestBed.inject(TurnSoundService);
     const enable = vi.spyOn(sound, 'enable').mockImplementation(() => {});
     state.update((value) => ({ ...value, turn: null, currentCardId: null }));
@@ -93,6 +94,8 @@ describe('Gameplay controls', () => {
     expect(start).toBeDefined();
     start!.click();
     expect(enable).toHaveBeenCalledOnce();
+    expect(game.startTurn).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3300);
     expect(game.startTurn).toHaveBeenCalledOnce();
     state.set(structuredClone(initialState));
     fixture.detectChanges();
@@ -102,6 +105,13 @@ describe('Gameplay controls', () => {
     expect(retry).toBeDefined();
     retry!.click();
     expect(enable).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelector('.turn-countdown')).toBeNull();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('provides buttons and optional directional swipes', () => {
@@ -303,6 +313,26 @@ describe('Pre-turn confirmation', () => {
       expect(start.getAttribute('aria-describedby')).toBe('handoff-clock');
       start.click();
       fixture.detectChanges();
+      for (const step of [3, 2, 1]) {
+        expect(element.querySelector('.countdown-value')!.textContent?.trim()).toBe(String(step));
+        expect(element.querySelector('[role="dialog"]')!.getAttribute('aria-modal')).toBe('true');
+        expect(element.querySelector('.character')).toBeNull();
+        expect(element.querySelector('.turn-actions')).toBeNull();
+        expect(document.activeElement).toBe(element.querySelector('.countdown-value'));
+        vi.advanceTimersByTime(999);
+        expect(startTimer).not.toHaveBeenCalled();
+        expect(timer.running()).toBe(false);
+        expect(game.state()!.turn).toBeNull();
+        expect(game.currentCard()).toBeNull();
+        vi.advanceTimersByTime(1);
+        fixture.detectChanges();
+      }
+      expect(element.querySelector('.countdown-value')!.textContent?.trim()).toBe('GO!');
+      vi.advanceTimersByTime(299);
+      expect(startTimer).not.toHaveBeenCalled();
+      expect(timer.running()).toBe(false);
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
       expect(startTimer).toHaveBeenCalledOnce();
       expect(timer.running()).toBe(true);
       expect(timer.remaining()).toBe(60);
@@ -324,6 +354,7 @@ describe('Pre-turn confirmation', () => {
       expect(game.state()!.turn).toBeNull();
 
       (element.querySelector('.start-turn') as HTMLButtonElement).click();
+      vi.advanceTimersByTime(3300);
       expect(startTimer).toHaveBeenCalledTimes(2);
       expect(timer.remaining()).toBe(60);
     },
@@ -334,6 +365,7 @@ describe('Pre-turn confirmation', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     (element.querySelector('.start-turn') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(3300);
     vi.advanceTimersByTime(60_000);
     fixture.detectChanges();
     expect(element.querySelector('.pre-turn')!.textContent).toContain('Player B1');
@@ -342,4 +374,37 @@ describe('Pre-turn confirmation', () => {
     expect(game.state()!.turn).toBeNull();
     expect(document.activeElement).toBe(element.querySelector('#handoff-title'));
   });
+
+  it('ignores repeated start requests without restarting the countdown', () => {
+    const startTimer = vi.spyOn(timer, 'start');
+    const fixture = TestBed.createComponent(Gameplay);
+    fixture.detectChanges();
+    fixture.componentInstance.startTurn();
+    vi.advanceTimersByTime(1000);
+    fixture.componentInstance.startTurn();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.countdown()).toBe(2);
+    expect(fixture.nativeElement.querySelector('.start-turn')).toBeNull();
+    vi.advanceTimersByTime(2300);
+    expect(startTimer).toHaveBeenCalledOnce();
+    expect(timer.remaining()).toBe(60);
+    expect(game.state()!.turn!.startedAt).toBe(Date.now());
+  });
+
+  it.each([1000, 3100])(
+    'cancels the pending turn when leaving the screen after %i ms',
+    (elapsed) => {
+      const startTimer = vi.spyOn(timer, 'start');
+      const fixture = TestBed.createComponent(Gameplay);
+      fixture.detectChanges();
+      fixture.componentInstance.startTurn();
+      vi.advanceTimersByTime(elapsed);
+      fixture.destroy();
+      vi.advanceTimersByTime(10_000);
+      expect(startTimer).not.toHaveBeenCalled();
+      expect(timer.running()).toBe(false);
+      expect(game.state()!.turn).toBeNull();
+      expect(game.currentCard()).toBeNull();
+    },
+  );
 });

@@ -1,4 +1,14 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -10,7 +20,14 @@ import { Scoreboard } from '../../shared/scoreboard/scoreboard';
 import { gamePath } from '../../app.routes';
 
 @Component({
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatProgressBarModule, Scoreboard],
+  imports: [
+    RouterLink,
+    CdkTrapFocus,
+    MatButtonModule,
+    MatCardModule,
+    MatProgressBarModule,
+    Scoreboard,
+  ],
   selector: 'app-gameplay',
   styleUrl: './gameplay.scss',
   templateUrl: './gameplay.html',
@@ -22,6 +39,9 @@ export class Gameplay {
   private readonly router = inject(Router);
   private readonly handoffHeading = viewChild<ElementRef<HTMLElement>>('handoffHeading');
   private readonly cardHeading = viewChild<ElementRef<HTMLElement>>('cardHeading');
+  private readonly countdownValue = viewChild<ElementRef<HTMLElement>>('countdownValue');
+  private countdownTimeout: ReturnType<typeof setTimeout> | null = null;
+  readonly countdown = signal<number | 'GO!' | null>(null);
   private swipe: { x: number; y: number; id: number; turnId: string; cardId: string } | null = null;
   readonly dragX = signal(0);
   readonly dragging = signal(false);
@@ -39,24 +59,55 @@ export class Gameplay {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.cancelCountdown());
     effect(() => {
       const phase = this.game.state()?.phase;
-      if (phase && phase !== 'playing') void this.router.navigate([gamePath(phase)]);
+      if (phase && phase !== 'playing') {
+        this.cancelCountdown();
+        void this.router.navigate([gamePath(phase)]);
+      }
     });
     effect(() => {
-      const heading = this.handoffHeading() ?? this.cardHeading();
+      const heading = this.countdownValue() ?? this.handoffHeading() ?? this.cardHeading();
       heading?.nativeElement.focus();
     });
   }
 
   startTurn(): void {
+    if (this.countdown() !== null || this.game.state()?.turn) return;
     this.turnSound.enable();
-    this.game.startTurn();
+    this.cancelSwipe();
+    this.countdown.set(3);
+    this.advanceCountdown();
+  }
+
+  private advanceCountdown(): void {
+    this.countdownTimeout = setTimeout(
+      () => {
+        this.countdownTimeout = null;
+        const step = this.countdown();
+        if (typeof step === 'number') {
+          this.countdown.set(step === 1 ? 'GO!' : step - 1);
+          this.advanceCountdown();
+        } else if (step === 'GO!') {
+          this.game.startTurn();
+          this.countdown.set(null);
+        }
+      },
+      this.countdown() === 'GO!' ? 300 : 1000,
+    );
+  }
+
+  private cancelCountdown(): void {
+    if (this.countdownTimeout !== null) clearTimeout(this.countdownTimeout);
+    this.countdownTimeout = null;
+    this.countdown.set(null);
   }
 
   startSwipe(event: TouchEvent): void {
     const state = this.game.state();
     if (
+      this.countdown() !== null ||
       event.touches.length !== 1 ||
       !state?.turn ||
       !state.currentCardId ||
@@ -82,6 +133,7 @@ export class Gameplay {
     const swipe = this.swipe;
     const state = this.game.state();
     if (
+      this.countdown() !== null ||
       !swipe ||
       event.touches.length !== 1 ||
       !this.timer.running() ||
@@ -106,6 +158,7 @@ export class Gameplay {
     this.swipe = null;
     const state = this.game.state();
     if (
+      this.countdown() !== null ||
       !swipe ||
       event.touches.length !== 0 ||
       !this.timer.running() ||
