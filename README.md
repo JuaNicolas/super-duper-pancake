@@ -72,7 +72,11 @@ At the start of every turn in all three rounds, only the remaining cards are
 shuffled using Fisher-Yates. Their order changes whenever at least two cards
 remain; guessed cards stay out until the next round. With two cards, changing
 the order necessarily swaps them; with one card, no different order is possible.
-Refreshing or resuming an active turn preserves its card order.
+The last card visible when a turn ends is saved, including when time expires.
+The next turn cannot start with that card unless only one card remains.
+This protection survives refreshes and round transitions. Refreshing or
+resuming an active turn preserves its card order. Older saved games begin
+tracking the last displayed card when their next turn ends.
 Clue restrictions are enforced by players, not speech recognition.
 
 During a turn, use the Correct and Pass buttons, or swipe the card right for

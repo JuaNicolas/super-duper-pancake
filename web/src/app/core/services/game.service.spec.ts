@@ -136,7 +136,7 @@ describe('GameService', () => {
         }
         const fixedDeck = game.state()!.deck;
         expect(game.state()!.remainingCardIds).toHaveLength(50);
-        vi.spyOn(Math, 'random').mockReturnValue(0);
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0);
         game.startTurn();
         const solved: string[] = [];
         for (let index = 0; index < 50 - remainingCount; index++) {
@@ -144,10 +144,14 @@ describe('GameService', () => {
           game.correct();
         }
         game.endTurn();
+        expect(game.state()!.lastDisplayedCardId).toBe(game.state()!.remainingCardIds[0]);
+        game = reload();
         const scores = game.scores();
         for (let index = 0; index < 3; index++) {
           const before = [...game.state()!.remainingCardIds];
           expect(before).toHaveLength(remainingCount);
+          // Leave the previously visible card first in the Fisher-Yates result.
+          random.mockReturnValue(0.999).mockReturnValueOnce(1.5 / remainingCount);
           game.startTurn();
           const after = game.state()!.remainingCardIds;
           expect(after).toHaveLength(remainingCount);
@@ -155,7 +159,8 @@ describe('GameService', () => {
           expect([...after].sort()).toEqual([...before].sort());
           expect(after.some((id) => solved.includes(id))).toBe(false);
           expect(game.currentCard()!.id).toBe(after[0]);
-          expect(game.state()!.deck).toBe(fixedDeck);
+          expect(game.currentCard()!.id).not.toBe(game.state()!.lastDisplayedCardId);
+          expect(game.state()!.deck).toEqual(fixedDeck);
           expect(game.scores()).toEqual(scores);
           expect(storage.read<GameState>(GAME_STORAGE_KEY)).toEqual(game.state());
           game.endTurn();
@@ -184,11 +189,63 @@ describe('GameService', () => {
     game.correct();
     game.endTurn();
     const only = game.state()!.remainingCardIds[0];
+    expect(game.state()!.lastDisplayedCardId).toBe(only);
     game.startTurn();
     expect(game.state()!.remainingCardIds).toEqual([only]);
     expect(game.currentCard()!.id).toBe(only);
     game.correct();
     expect(game.state()!.phase).toBe('round-summary');
+  });
+
+  it.each([2, 3])('remembers the last guessed card across the start of round %i', (round) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    ready();
+    for (let index = 1; index < round - 1; index++) {
+      finishRound();
+      game.nextRound();
+    }
+    game.startTurn();
+    for (let index = 0; index < 49; index++) game.correct();
+    const visible = game.currentCard()!.id;
+    game.correct();
+    expect(game.state()!.lastDisplayedCardId).toBe(visible);
+    game = reload();
+    game.nextRound();
+    expect(game.state()!.lastDisplayedCardId).toBe(visible);
+    const before = [...game.state()!.remainingCardIds];
+    const position = before.indexOf(visible);
+    const random = vi.spyOn(Math, 'random');
+    for (let index = before.length - 1; index > 0; index--) {
+      random.mockReturnValueOnce(index === position ? 0 : 0.999);
+    }
+    // Make the protection swap undo the shuffle, exercising the order-change fallback.
+    random.mockReturnValueOnce((position - 0.5) / (before.length - 1));
+    game.startTurn();
+    expect(game.currentCard()!.id).not.toBe(visible);
+    expect(game.state()!.remainingCardIds).not.toEqual(before);
+    expect([...game.state()!.remainingCardIds].sort()).toEqual([...before].sort());
+    game.newGame();
+    expect(game.state()!.lastDisplayedCardId).toBeNull();
+  });
+
+  it('protects the card displayed after a pass, not the passed card', () => {
+    ready();
+    finishRound();
+    game.nextRound();
+    game.startTurn();
+    const passed = game.currentCard()!.id;
+    game.pass();
+    const visible = game.currentCard()!.id;
+    game.endTurn();
+    expect(game.state()!.lastDisplayedCardId).toBe(visible);
+    vi.spyOn(Math, 'random')
+      .mockReturnValue(0.999)
+      .mockReturnValueOnce(1.5 / 50);
+    game.startTurn();
+    expect(game.currentCard()!.id).not.toBe(visible);
+    expect(game.state()!.remainingCardIds).toContain(visible);
+    expect(game.state()!.remainingCardIds).toContain(passed);
+    expect(game.state()!.turns.at(-1)!.passedCardIds).toEqual([passed]);
   });
 
   it('uses exactly the same 50 cards for all rounds and scores once per round', () => {
@@ -245,6 +302,7 @@ describe('GameService', () => {
       expect(game.currentCard()!.id).toBe(passed);
       game.correct();
       expect(game.state()!.turn).toBeNull();
+      expect(game.state()!.lastDisplayedCardId).toBe(passed);
       expect(game.state()!.turns.at(-1)!.correctCardIds).toHaveLength(50);
     },
   );
@@ -264,6 +322,7 @@ describe('GameService', () => {
     vi.setSystemTime(deadline);
     game.correct();
     expect(game.state()!.turn).toBeNull();
+    expect(game.state()!.lastDisplayedCardId).toBe(currentCardId);
     expect(game.timeUp()).toBe(true);
     expect(sound).toHaveBeenCalledOnce();
     expect(game.scores().map((score) => score.total)).toEqual([0, 0]);
@@ -276,9 +335,13 @@ describe('GameService', () => {
   it('expires pass actions too and automatically ends a running turn', () => {
     ready();
     game.startTurn();
+    const visible = game.currentCard()!.id;
     vi.advanceTimersByTime(60_000);
     expect(game.state()!.turn).toBeNull();
+    expect(game.state()!.lastDisplayedCardId).toBe(visible);
     expect(game.timeUp()).toBe(true);
+    game.startTurn();
+    expect(game.currentCard()!.id).not.toBe(visible);
     finishRound();
     game.nextRound();
     game.startTurn();
@@ -342,16 +405,39 @@ describe('GameService', () => {
     const sound = vi.spyOn(TestBed.inject(TurnSoundService), 'play');
     ready();
     game.startTurn();
+    const visible = game.currentCard()!.id;
     const deadline = game.state()!.turn!.endsAt;
     timer.stop();
     vi.setSystemTime(deadline + 30_000);
     game = reload();
     expect(game.state()!.turn).toBeNull();
+    expect(game.state()!.lastDisplayedCardId).toBe(visible);
     expect(game.timeUp()).toBe(true);
     expect(sound).toHaveBeenCalledOnce();
     expect(game.state()!.turns[0].endedAt).toBe(deadline);
     expect(game.activeTeam()!.id).toBe('b');
     expect(timer.running()).toBe(false);
+  });
+
+  it('restores older saved games without last-displayed-card tracking', () => {
+    ready();
+    game.startTurn();
+    const saved = structuredClone(game.state()!);
+    delete saved.lastDisplayedCardId;
+    storage.write(GAME_STORAGE_KEY, saved);
+    timer.stop();
+    game = reload();
+    expect(game.state()).toEqual(saved);
+    const visible = game.currentCard()!.id;
+    game.endTurn();
+    expect(game.state()!.lastDisplayedCardId).toBe(visible);
+  });
+
+  it.each(['missing', 42])('rejects invalid last-displayed-card IDs: %j', (id) => {
+    ready();
+    storage.write(GAME_STORAGE_KEY, { ...game.state(), lastDisplayedCardId: id });
+    expect(reload().state()).toBeNull();
+    expect(storage.read(GAME_STORAGE_KEY)).toBeNull();
   });
 
   it.each([

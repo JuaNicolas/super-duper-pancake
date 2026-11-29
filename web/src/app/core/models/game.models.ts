@@ -41,6 +41,7 @@ export interface GameState {
   deck: CharacterCard[];
   remainingCardIds: string[];
   currentCardId: string | null;
+  lastDisplayedCardId?: string | null;
   round: Round;
   activeTeamIndex: number;
   playerIndices: number[];

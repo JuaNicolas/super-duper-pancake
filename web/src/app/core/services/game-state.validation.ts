@@ -14,6 +14,7 @@ export function validGameState(value: unknown): value is GameState {
           'deck',
           'remainingCardIds',
           'currentCardId',
+          'lastDisplayedCardId',
           'round',
           'activeTeamIndex',
           'playerIndices',
@@ -35,6 +36,11 @@ export function validGameState(value: unknown): value is GameState {
     !Array.isArray(value['turns']) ||
     value['turns'].length > 20_000 ||
     !(value['currentCardId'] === null || text(value['currentCardId'])) ||
+    !(
+      value['lastDisplayedCardId'] === undefined ||
+      value['lastDisplayedCardId'] === null ||
+      text(value['lastDisplayedCardId'])
+    ) ||
     !(value['turn'] === null || record(value['turn']))
   )
     return false;
@@ -47,6 +53,7 @@ export function validGameState(value: unknown): value is GameState {
       state.deck.length === 0 &&
       state.remainingCardIds.length === 0 &&
       state.currentCardId === null &&
+      state.lastDisplayedCardId == null &&
       state.turn === null &&
       state.turns.length === 0 &&
       (state.phase === 'setup'
@@ -71,6 +78,7 @@ export function validGameState(value: unknown): value is GameState {
     return false;
 
   const deckIds = new Set(state.deck.map((card) => card.id));
+  if (state.lastDisplayedCardId != null && !deckIds.has(state.lastDisplayedCardId)) return false;
   const scored = [new Set<string>(), new Set<string>(), new Set<string>()];
   const rotations = [0, 0];
   const turnIds = new Set<string>();
