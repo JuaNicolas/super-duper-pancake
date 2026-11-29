@@ -82,6 +82,7 @@ export class GameService {
       deck: [],
       remainingCardIds: [],
       currentCardId: null,
+      lastDisplayedCardId: null,
       round: 1,
       activeTeamIndex: 0,
       playerIndices: [],
@@ -128,15 +129,23 @@ export class GameService {
     }
     if (state.phase !== 'playing') throw new Error('A turn cannot start now.');
     const remainingCardIds = shuffleCards(state.remainingCardIds);
-    if (
-      remainingCardIds.length > 1 &&
-      remainingCardIds.every((id, index) => id === state.remainingCardIds[index])
-    ) {
-      // Fisher-Yates can return the original order; force a change without retrying.
+    if (remainingCardIds.length > 1 && remainingCardIds[0] === state.lastDisplayedCardId) {
       const other = 1 + Math.floor(Math.random() * (remainingCardIds.length - 1));
       [remainingCardIds[0], remainingCardIds[other]] = [
         remainingCardIds[other],
         remainingCardIds[0],
+      ];
+    }
+    if (
+      remainingCardIds.length > 1 &&
+      remainingCardIds.every((id, index) => id === state.remainingCardIds[index]) &&
+      (remainingCardIds.length > 2 || remainingCardIds[1] !== state.lastDisplayedCardId)
+    ) {
+      // Change an unchanged shuffle without moving the protected first card.
+      const last = remainingCardIds.length - 1;
+      [remainingCardIds[last - 1], remainingCardIds[last]] = [
+        remainingCardIds[last],
+        remainingCardIds[last - 1],
       ];
     }
     this.dismissTimeUp();
@@ -237,6 +246,7 @@ export class GameService {
       ...state,
       turn: null,
       currentCardId: null,
+      lastDisplayedCardId: state.currentCardId ?? turn.correctCardIds.at(-1) ?? null,
       playerIndices,
       activeTeamIndex: (state.activeTeamIndex + 1) % 2,
       turns: [
