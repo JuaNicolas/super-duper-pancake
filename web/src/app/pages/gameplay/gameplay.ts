@@ -1,6 +1,7 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { GameService } from '../../core/services/game.service';
 import { TimerService } from '../../core/services/timer.service';
@@ -9,7 +10,7 @@ import { Scoreboard } from '../../shared/scoreboard/scoreboard';
 import { gamePath } from '../../app.routes';
 
 @Component({
-  imports: [RouterLink, MatButtonModule, MatProgressBarModule, Scoreboard],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatProgressBarModule, Scoreboard],
   selector: 'app-gameplay',
   styleUrl: './gameplay.scss',
   templateUrl: './gameplay.html',
@@ -19,6 +20,8 @@ export class Gameplay {
   readonly timer = inject(TimerService);
   readonly turnSound = inject(TurnSoundService);
   private readonly router = inject(Router);
+  private readonly handoffHeading = viewChild<ElementRef<HTMLElement>>('handoffHeading');
+  private readonly cardHeading = viewChild<ElementRef<HTMLElement>>('cardHeading');
   private swipe: { x: number; y: number; id: number; turnId: string; cardId: string } | null = null;
   readonly dragX = signal(0);
   readonly dragging = signal(false);
@@ -39,6 +42,10 @@ export class Gameplay {
     effect(() => {
       const phase = this.game.state()?.phase;
       if (phase && phase !== 'playing') void this.router.navigate([gamePath(phase)]);
+    });
+    effect(() => {
+      const heading = this.handoffHeading() ?? this.cardHeading();
+      heading?.nativeElement.focus();
     });
   }
 
