@@ -1,38 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { CharacterCard, Deck, GameState, Team } from '../models/game.models';
+import { CharacterCard, Deck, GameState } from '../models/game.models';
 import { GAME_STORAGE_KEY, GameService } from './game.service';
 import { StorageService } from './storage.service';
 import { TimerService } from './timer.service';
 import { TurnSoundService } from './turn-sound.service';
-import { TURN_DURATION_MS } from './game-state.validation';
+import { TURN_DURATION_MS } from '../game-rules';
+import { provideTranslations } from '../i18n/translation.service';
+import {
+  completeRound,
+  createDeck,
+  createTeams,
+  prepareGame,
+  TEST_NOW,
+} from '../../testing/game-fixtures';
 
-const teams: Team[] = [
-  {
-    id: 'a',
-    name: 'Team A',
-    players: [
-      { id: 'a1', name: 'Ada' },
-      { id: 'a2', name: 'Alex' },
-    ],
-  },
-  {
-    id: 'b',
-    name: 'Team B',
-    players: [
-      { id: 'b1', name: 'Ben' },
-      { id: 'b2', name: 'Bea' },
-    ],
-  },
-];
-const deck: Deck = {
-  id: 'test-deck',
-  name: 'Test deck',
-  cards: Array.from({ length: 60 }, (_, index) => ({
-    id: `card-${index}`,
-    name: `Character ${index}`,
-  })),
-};
+const teams = createTeams();
+const deck = createDeck(60);
 
 describe('GameService', () => {
   let game: GameService;
@@ -41,9 +25,10 @@ describe('GameService', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    vi.setSystemTime(TEST_NOW);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     localStorage.clear();
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [...provideTranslations()] });
     storage = TestBed.inject(StorageService);
     timer = TestBed.inject(TimerService);
     game = TestBed.inject(GameService);
@@ -52,13 +37,12 @@ describe('GameService', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+    localStorage.clear();
     vi.useRealTimers();
   });
 
   function ready(sourceDeck: Deck = deck): void {
-    game.newGame();
-    game.setupTeams(teams);
-    game.startGame(sourceDeck);
+    prepareGame(game, sourceDeck, teams);
   }
 
   function reload(): GameService {
@@ -66,8 +50,7 @@ describe('GameService', () => {
   }
 
   function finishRound(): void {
-    game.startTurn();
-    for (let index = 0; index < 50; index++) game.correct();
+    completeRound(game);
   }
 
   it('validates balanced, nonempty teams and requires 50 unique cards', () => {
@@ -112,16 +95,16 @@ describe('GameService', () => {
     expect(game.state()!.remainingCardIds).toHaveLength(49);
     expect(game.state()!.remainingCardIds).not.toContain(solved);
     expect(game.state()!.remainingCardIds).toContain(unsolved);
-    expect(game.activeTeam()!.id).toBe('b');
-    expect(game.activePlayer()!.id).toBe('b1');
+    expect(game.activeTeam()!.id).toBe('B');
+    expect(game.activePlayer()!.id).toBe('B1');
     game.startTurn();
     expect(game.state()!.remainingCardIds).toContain(unsolved);
     expect(game.currentCard()!.id).toBe(game.state()!.remainingCardIds[0]);
     game.endTurn();
-    expect(game.activePlayer()!.id).toBe('a2');
+    expect(game.activePlayer()!.id).toBe('A2');
     game.startTurn();
     game.endTurn();
-    expect(game.activePlayer()!.id).toBe('b2');
+    expect(game.activePlayer()!.id).toBe('B2');
     expect(game.scores().map((score) => score.total)).toEqual([1, 0]);
   });
 
@@ -455,7 +438,7 @@ describe('GameService', () => {
     expect(game.timeUp()).toBe(true);
     expect(sound).toHaveBeenCalledOnce();
     expect(game.state()!.turns[0].endedAt).toBe(deadline);
-    expect(game.activeTeam()!.id).toBe('b');
+    expect(game.activeTeam()!.id).toBe('B');
     expect(timer.running()).toBe(false);
   });
 
@@ -481,43 +464,79 @@ describe('GameService', () => {
   });
 
   it.each([
-    (state: GameState) => {
-      state.deck.pop();
+    {
+      reason: 'a missing original card',
+      corrupt: (state: GameState) => {
+        state.deck.pop();
+      },
     },
-    (state: GameState) => {
-      state.remainingCardIds.push(state.remainingCardIds[0]);
+    {
+      reason: 'duplicate remaining IDs',
+      corrupt: (state: GameState) => {
+        state.remainingCardIds.push(state.remainingCardIds[0]);
+      },
     },
-    (state: GameState) => {
-      state.currentCardId = 'missing';
+    {
+      reason: 'an unknown current card',
+      corrupt: (state: GameState) => {
+        state.currentCardId = 'missing';
+      },
     },
-    (state: GameState) => {
-      state.playerIndices[0] = 100;
+    {
+      reason: 'an out-of-range clue giver',
+      corrupt: (state: GameState) => {
+        state.playerIndices[0] = 100;
+      },
     },
-    (state: GameState) => {
-      state.turn!.endsAt += 1;
+    {
+      reason: 'an incorrect turn duration',
+      corrupt: (state: GameState) => {
+        state.turn!.endsAt += 1;
+      },
     },
-    (state: GameState) => {
-      state.turn!.teamId = 'missing';
+    {
+      reason: 'an unknown active team',
+      corrupt: (state: GameState) => {
+        state.turn!.teamId = 'missing';
+      },
     },
-    (state: GameState) => {
-      state.turn!.playerId = 'missing';
+    {
+      reason: 'an unknown active player',
+      corrupt: (state: GameState) => {
+        state.turn!.playerId = 'missing';
+      },
     },
-    (state: GameState) => {
-      state.turn!.correctCardIds.push(state.remainingCardIds[0]);
+    {
+      reason: 'a scored card still in the deck',
+      corrupt: (state: GameState) => {
+        state.turn!.correctCardIds.push(state.remainingCardIds[0]);
+      },
     },
-    (state: GameState) => {
-      state.turn!.passedCardIds.push(state.remainingCardIds[0]);
+    {
+      reason: 'a pass in round one',
+      corrupt: (state: GameState) => {
+        state.turn!.passedCardIds.push(state.remainingCardIds[0]);
+      },
     },
-    (state: GameState) => {
-      state.phase = 'finished';
+    {
+      reason: 'a finished phase with an active turn',
+      corrupt: (state: GameState) => {
+        state.phase = 'finished';
+      },
     },
-    (state: GameState) => {
-      state.round = 3;
+    {
+      reason: 'a skipped round',
+      corrupt: (state: GameState) => {
+        state.round = 3;
+      },
     },
-    (state: GameState) => {
-      state.turn!.endedAt = Date.now();
+    {
+      reason: 'an active turn already marked as ended',
+      corrupt: (state: GameState) => {
+        state.turn!.endedAt = Date.now();
+      },
     },
-  ])('discards inconsistent restored states (%#)', (corrupt) => {
+  ])('discards inconsistent restored states: $reason', ({ corrupt }) => {
     ready();
     game.startTurn();
     const saved = structuredClone(game.state()!);
@@ -540,7 +559,7 @@ describe('GameService', () => {
     timer.stop();
     expect(reload().state()).toBeNull();
     saved.turn!.correctCardIds = [];
-    saved.turns[0].playerId = 'a2';
+    saved.turns[0].playerId = 'A2';
     storage.write(GAME_STORAGE_KEY, saved);
     expect(reload().state()).toBeNull();
   });
@@ -552,4 +571,265 @@ describe('GameService', () => {
       expect(reload().state()).toBeNull();
     },
   );
+
+  describe('command, score, and turn boundaries', () => {
+    it('rejects an empty source deck without changing setup or persisted progress', () => {
+      game.newGame();
+      game.setupTeams(teams);
+      const before = structuredClone(game.state());
+      const saved = localStorage.getItem(GAME_STORAGE_KEY);
+
+      expect(() => game.startGame(createDeck(0))).toThrow('at least 50 unique cards');
+
+      expect(game.state()).toEqual(before);
+      expect(localStorage.getItem(GAME_STORAGE_KEY)).toBe(saved);
+      expect(timer.running()).toBe(false);
+    });
+
+    it.each(['startTurn', 'correct', 'pass', 'endTurn', 'nextRound'] as const)(
+      'rejects %s before a game exists without creating progress',
+      (command) => {
+        expect(() => game[command]()).toThrow('Start a new game first.');
+
+        expect(game.state()).toBeNull();
+        expect(localStorage.getItem(GAME_STORAGE_KEY)).toBeNull();
+        expect(timer.running()).toBe(false);
+      },
+    );
+
+    it.each(['correct', 'pass'] as const)(
+      'rejects %s during handoff without revealing or scoring a card',
+      (command) => {
+        ready();
+        const before = structuredClone(game.state());
+
+        expect(() => game[command]()).toThrow('Start a turn first.');
+
+        expect(game.state()).toEqual(before);
+        expect(game.currentCard()).toBeNull();
+        expect(game.scores().map((score) => score.total)).toEqual([0, 0]);
+      },
+    );
+
+    it('cannot replace teams or the deck while a game is in progress', () => {
+      ready();
+      const before = structuredClone(game.state());
+      const saved = localStorage.getItem(GAME_STORAGE_KEY);
+
+      expect(() => game.setupTeams(createTeams())).toThrow('Start a new game');
+      expect(() => game.startGame(createDeck())).toThrow('Set up your teams first.');
+
+      expect(game.state()).toEqual(before);
+      expect(localStorage.getItem(GAME_STORAGE_KEY)).toBe(saved);
+    });
+
+    it('includes live points exactly once when turns move into history', () => {
+      ready();
+      game.startTurn();
+      for (let index = 0; index < 3; index++) game.correct();
+      expect(game.scores().map((score) => score.total)).toEqual([3, 0]);
+      game.endTurn();
+      game.startTurn();
+      game.correct();
+      game.correct();
+      game.endTurn();
+      game.startTurn();
+
+      game.correct();
+      expect(game.scores().map((score) => score.total)).toEqual([4, 2]);
+      game.endTurn();
+      game = reload();
+
+      expect(game.scores().map((score) => score.rounds)).toEqual([
+        [4, 0, 0],
+        [2, 0, 0],
+      ]);
+      expect(game.scores().map((score) => score.total)).toEqual([4, 2]);
+      expect(game.state()!.turns).toHaveLength(3);
+      expect(game.state()!.turn).toBeNull();
+    });
+
+    it('wraps each clue-giver roster independently when team sizes differ', () => {
+      prepareGame(game, deck, createTeams([3, 2]));
+      const expectedTurns = [
+        ['A', 'A1'],
+        ['B', 'B1'],
+        ['A', 'A2'],
+        ['B', 'B2'],
+        ['A', 'A3'],
+        ['B', 'B1'],
+        ['A', 'A1'],
+      ];
+
+      for (const [teamId, playerId] of expectedTurns) {
+        game.startTurn();
+        expect(game.state()!.turn).toMatchObject({ teamId, playerId });
+        game.endTurn();
+      }
+
+      expect(game.activeTeam()!.id).toBe('B');
+      expect(game.activePlayer()!.id).toBe('B2');
+      expect(game.state()!.turns.map((turn) => [turn.teamId, turn.playerId])).toEqual(
+        expectedTurns,
+      );
+      expect(game.scores().map((score) => score.total)).toEqual([0, 0]);
+    });
+
+    it.each([1, 2, 3])('does not award the last card at the deadline in round %i', (round) => {
+      ready();
+      for (let index = 1; index < round; index++) {
+        finishRound();
+        game.nextRound();
+      }
+      game.startTurn();
+      for (let index = 0; index < 49; index++) game.correct();
+      const lastCard = game.currentCard()!.id;
+      const scores = game.scores();
+      vi.setSystemTime(game.state()!.turn!.endsAt);
+
+      game.correct();
+
+      expect(game.state()!.phase).toBe('playing');
+      expect(game.state()!.remainingCardIds).toEqual([lastCard]);
+      expect(game.state()!.lastDisplayedCardId).toBe(lastCard);
+      expect(game.scores()).toEqual(scores);
+      expect(game.state()!.turns.at(-1)!.correctCardIds).not.toContain(lastCard);
+      expect(timer.running()).toBe(false);
+
+      game.startTurn();
+      expect(game.currentCard()!.id).toBe(lastCard);
+      game.correct();
+
+      expect(game.state()!.phase).toBe(round === 3 ? 'finished' : 'round-summary');
+      expect(game.state()!.turns.at(-1)!.correctCardIds).toEqual([lastCard]);
+      expect(game.scores().reduce((sum, score) => sum + score.rounds[round - 1], 0)).toBe(50);
+      expect(timer.running()).toBe(false);
+    });
+
+    it('ignores an expiry callback queued for a previous turn', () => {
+      const start = vi.spyOn(timer, 'start');
+      ready();
+      game.startTurn();
+      const oldExpiry = start.mock.calls[0][1];
+      const oldDeadline = game.state()!.turn!.endsAt;
+      game.correct();
+      vi.advanceTimersByTime(5000);
+      game.endTurn();
+      game.startTurn();
+      const current = structuredClone(game.state());
+      const saved = localStorage.getItem(GAME_STORAGE_KEY);
+
+      vi.setSystemTime(oldDeadline);
+      oldExpiry();
+
+      expect(game.state()).toEqual(current);
+      expect(localStorage.getItem(GAME_STORAGE_KEY)).toBe(saved);
+      expect(game.timeUp()).toBe(false);
+      expect(timer.running()).toBe(true);
+      expect(game.scores().map((score) => score.total)).toEqual([1, 0]);
+    });
+
+    it('cancels the old deadline and clears scores when starting a new game', () => {
+      ready();
+      game.startTurn();
+      game.correct();
+
+      game.newGame();
+      vi.advanceTimersByTime(TURN_DURATION_MS + 1000);
+
+      expect(game.state()).toMatchObject({
+        phase: 'setup',
+        teams: [],
+        deck: [],
+        remainingCardIds: [],
+        currentCardId: null,
+        lastDisplayedCardId: null,
+        turn: null,
+        turns: [],
+      });
+      expect(game.scores()).toEqual([]);
+      expect(game.timeUp()).toBe(false);
+      expect(timer.running()).toBe(false);
+      expect(storage.read(GAME_STORAGE_KEY)).toEqual(game.state());
+    });
+
+    it('keeps scoring, rotation, and timeout handling usable when storage writes fail', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('Storage full', 'QuotaExceededError');
+      });
+
+      ready();
+      game.startTurn();
+      game.correct();
+      game.endTurn();
+      game.startTurn();
+      vi.advanceTimersByTime(TURN_DURATION_MS);
+
+      expect(game.scores().map((score) => score.total)).toEqual([1, 0]);
+      expect(game.activeTeam()!.id).toBe('A');
+      expect(game.activePlayer()!.id).toBe('A2');
+      expect(game.state()!.remainingCardIds).toHaveLength(49);
+      expect(game.state()!.turns).toHaveLength(2);
+      expect(game.timeUp()).toBe(true);
+      expect(localStorage.getItem(GAME_STORAGE_KEY)).toBeNull();
+    });
+  });
+
+  describe('recovery from corrupted history', () => {
+    it.each([
+      {
+        reason: 'duplicate turn IDs',
+        corrupt: (state: GameState) => {
+          state.turn!.id = state.turns[0].id;
+        },
+      },
+      {
+        reason: 'overlapping turns',
+        corrupt: (state: GameState) => {
+          state.turns[1].startedAt = state.turns[0].endedAt! - 1;
+          state.turns[1].endsAt = state.turns[1].startedAt + TURN_DURATION_MS;
+        },
+      },
+      {
+        reason: 'a team index inconsistent with history',
+        corrupt: (state: GameState) => {
+          state.activeTeamIndex = 1;
+        },
+      },
+    ])('discards $reason and can start a clean game', ({ corrupt }) => {
+      ready();
+      for (let index = 0; index < 2; index++) {
+        game.startTurn();
+        game.correct();
+        vi.advanceTimersByTime(1000);
+        game.endTurn();
+      }
+      game.startTurn();
+      const saved = structuredClone(game.state()!);
+      corrupt(saved);
+      storage.write(GAME_STORAGE_KEY, saved);
+      timer.stop();
+
+      game = reload();
+
+      expect(game.state()).toBeNull();
+      expect(storage.read(GAME_STORAGE_KEY)).toBeNull();
+      expect(timer.running()).toBe(false);
+      ready();
+      game.startTurn();
+      expect(game.activePlayer()!.id).toBe('A1');
+      expect(game.scores().map((score) => score.total)).toEqual([0, 0]);
+    });
+
+    it('overwrites malformed JSON when a clean game is created', () => {
+      localStorage.setItem(GAME_STORAGE_KEY, '{broken');
+
+      game = reload();
+      expect(game.state()).toBeNull();
+      ready();
+
+      expect(storage.read(GAME_STORAGE_KEY)).toEqual(game.state());
+      expect(game.state()!.remainingCardIds).toHaveLength(50);
+    });
+  });
 });

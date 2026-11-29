@@ -3,12 +3,13 @@ import { App } from './app';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { GameService } from './core/services/game.service';
+import { provideTranslations } from './core/i18n/translation.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), ...provideTranslations()],
     }).compileComponents();
   });
 

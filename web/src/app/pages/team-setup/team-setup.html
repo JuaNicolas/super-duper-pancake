@@ -1,14 +1,12 @@
-<p class="eyebrow">Step 1 of 2</p>
-<h1>Bring your people</h1>
-<p class="lead">
-  Add at least four players. Teams stay as even as possible; an odd player is welcome.
-</p>
+<p class="eyebrow">{{ 'teams.step' | translate }}</p>
+<h1>{{ 'teams.title' | translate }}</h1>
+<p class="lead">{{ 'teams.lead' | translate }}</p>
 <form class="actions" (ngSubmit)="addPlayer()">
   <mat-form-field
-    ><mat-label>Player name</mat-label
+    ><mat-label>{{ 'teams.playerName' | translate }}</mat-label
     ><input matInput name="playerName" [(ngModel)]="playerName" maxlength="60" autocomplete="off"
   /></mat-form-field>
-  <button mat-flat-button type="submit">Add player</button>
+  <button mat-flat-button type="submit">{{ 'teams.add' | translate }}</button>
 </form>
 <ul class="player-list">
   @for (player of players(); track player.id) {
@@ -17,9 +15,9 @@
       <button
         mat-button
         (click)="removePlayer(player.id)"
-        [attr.aria-label]="'Remove ' + player.name"
+        [attr.aria-label]="'teams.removeLabel' | translate: { name: player.name }"
       >
-        Remove
+        {{ 'teams.remove' | translate }}
       </button>
     </li>
   }
@@ -27,19 +25,19 @@
 <div class="grid two">
   @for (name of teamNames; track $index; let i = $index) {
     <mat-form-field
-      ><mat-label>Team {{ i + 1 }} name</mat-label
+      ><mat-label>{{ 'teams.name' | translate: { number: i + 1 } }}</mat-label
       ><input matInput [(ngModel)]="teamNames[i]" maxlength="60"
     /></mat-form-field>
   }
 </div>
 <button mat-stroked-button [disabled]="players().length < 4" (click)="balance()">
-  Create / auto-balance teams
+  {{ 'teams.balance' | translate }}
 </button>
 <section class="grid two">
   @for (team of teams(); track team.id; let i = $index) {
     <div class="panel">
       <h2>{{ teamNames[i] || team.name }}</h2>
-      <p>{{ team.players.length }} players</p>
+      <p>{{ 'teams.players' | translate: { count: team.players.length } }}</p>
       <ul class="player-list">
         @for (player of team.players; track player.id) {
           <li>
@@ -47,9 +45,9 @@
             <button
               mat-button
               (click)="movePlayer(player.id)"
-              [attr.aria-label]="'Move ' + player.name + ' to other team'"
+              [attr.aria-label]="'teams.moveLabel' | translate: { name: player.name }"
             >
-              Switch team
+              {{ 'teams.move' | translate }}
             </button>
           </li>
         }
@@ -62,6 +60,6 @@
 }
 <div class="actions">
   <button mat-flat-button [disabled]="teams().length !== 2" (click)="continue()">
-    Choose a deck
+    {{ 'teams.choose' | translate }}
   </button>
 </div>

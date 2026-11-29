@@ -1,3 +1,14 @@
+.mat-toolbar {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 64px;
+  padding-block: 0.5rem;
+}
+
+nav {
+  flex-wrap: wrap;
+}
+
 .time-up {
   position: fixed;
   z-index: 20;

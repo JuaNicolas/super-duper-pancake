@@ -1,4 +1,5 @@
 # super-duper-pancake
+
 Time's Up Web Edition
 
 A shared-screen party card game built with Angular 22, standalone components,
@@ -24,12 +25,49 @@ From `web`:
 
 ```sh
 npm test -- --watch=false
+npm run test:coverage
 npm run build
-npx prettier --check "src/**/*.{ts,html,scss}"
+npx prettier --check "src/**/*.{ts,html,scss,json}"
 ```
 
 There is no separate ESLint configuration. Tests use the Angular CLI's Vitest
 runner.
+
+`test:coverage` generates HTML and JSON summaries in `web/coverage/party-cards`
+and excludes test-only builders. These metrics cover represented test sources,
+not every untested route. See the [test-suite review](docs/testing-review.md)
+for the coverage assessment, added edge cases, factories, and future strategy.
+
+## Internationalization
+
+English and Spanish are available from **Settings** in the main navigation.
+Without a saved selection, the primary browser locale determines the language:
+regional locales such as `es-MX` use Spanish; unsupported locales use English.
+An explicit selection overrides the browser locale and is persisted using the
+existing storage service under `party-cards.language.v1`.
+
+Changes apply immediately, including navigation, document titles, accessibility
+labels, round rules, countdowns, errors, and success messages. Switching language
+does not restart a turn, alter its deadline, or change the deck, scores, player
+names, team names, or character names. Entered names and deck content are game
+data, not UI translations. Newly created default team names use the current
+language.
+
+[TranslationService](web/src/app/core/i18n/translation.service.ts) isolates
+Transloco from the rest of the application. Templates use
+[TranslatePipe](web/src/app/shared/translate.pipe.ts); controllers and services
+use typed translation keys. Visible feedback uses `translatedMessage()` so an
+already-displayed error or success message also updates when language changes.
+Known service failures retain their translation key and parameters; unexpected
+browser failures show a localized fallback rather than raw exception text.
+
+[en.json](web/src/app/core/i18n/en.json) and
+[es.json](web/src/app/core/i18n/es.json) are bundled, avoiding translation-loading
+requests or key flashes during a switch. To add a language, create a catalog with
+the same keys and interpolation parameters, import/register it in the service's
+catalog map, and add its code and language-name key to the language registry.
+Settings options are generated from that registry. Catalog-parity tests and
+TypeScript key checking protect missing translations.
 
 ## Project structure
 
@@ -41,26 +79,41 @@ web/
       app.config.ts              Application providers
       app.routes.ts              Lazy-loaded routes and phase guards
       core/
+        i18n/                    Translation abstraction, catalogs, live route titles
+        game-rules.ts            Card count, turn duration, typed round policies
+        game-path.ts             Phase-to-route mapping without route imports
         models/game.models.ts    Player, Team, CharacterCard, Deck, Round,
-                                 Turn, and GameState interfaces
+                                 TeamScore, Turn, and GameState interfaces
         services/
           game.service.ts        Authoritative game transitions and scores
           timer.service.ts       Absolute-deadline countdown
           turn-sound.service.ts  End-of-turn audio alert
-          storage.service.ts     Safe localStorage access
+          storage.service.ts     Best-effort localStorage access
           deck.service.ts        Built-in and custom decks, JSON validation
+        utils/shuffle-cards.ts    Non-mutating Fisher-Yates shuffle
       pages/
         home/
         team-setup/
         deck-selection/
         deck-management/
         gameplay/
+          turn-countdown/        Preparation cues, focus, and timeout cleanup
         round-summary/
         final-results/
         rules/
-      shared/scoreboard/         Reusable accessible score table
+        settings/                Runtime language selection
+      shared/
+        translate.pipe.ts        Library-independent reactive template translations
+        scoreboard/              Accessible score table with a required scores input
+      testing/game-fixtures.ts   Test-only data factories and game scenario builders
     styles.scss                  Material theme and responsive layouts
 ```
+
+See the [architecture review](docs/architecture-review.md) for findings,
+implemented refactors, the impact/risk-ordered plan, and the updated dependency
+and folder diagrams. TypeScript and Angular template strictness are explicitly
+enabled. GameService remains the game command/state boundary; presentation
+components do not own game transitions.
 
 ## Playing and persistence
 
@@ -117,9 +170,7 @@ Custom decks can be edited, deleted, and imported/exported as JSON:
 {
   "id": "my-deck",
   "name": "Game night",
-  "cards": [
-    { "id": "character-1", "name": "Sherlock Holmes" }
-  ]
+  "cards": [{ "id": "character-1", "name": "Sherlock Holmes" }]
 }
 ```
 

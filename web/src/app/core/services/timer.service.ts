@@ -1,7 +1,9 @@
-import { Injectable, OnDestroy, signal } from '@angular/core';
+import { Injectable, OnDestroy, inject, signal } from '@angular/core';
+import { TranslationService } from '../i18n/translation.service';
 
 @Injectable({ providedIn: 'root' })
 export class TimerService implements OnDestroy {
+  private readonly translation = inject(TranslationService);
   private readonly remainingValue = signal(0);
   private readonly runningValue = signal(false);
   readonly remaining = this.remainingValue.asReadonly();
@@ -9,7 +11,7 @@ export class TimerService implements OnDestroy {
   private interval: ReturnType<typeof setInterval> | null = null;
 
   start(deadline: number, onExpired: () => void): void {
-    if (!Number.isFinite(deadline) || deadline < 0) throw new Error('Invalid turn deadline.');
+    if (!Number.isFinite(deadline) || deadline < 0) throw this.translation.error('errors.deadline');
     this.stop();
     this.runningValue.set(true);
     const tick = () => {

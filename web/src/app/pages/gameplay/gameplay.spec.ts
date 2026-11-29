@@ -1,11 +1,13 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { GameState } from '../../core/models/game.models';
 import { GameService } from '../../core/services/game.service';
 import { TimerService } from '../../core/services/timer.service';
 import { TurnSoundService } from '../../core/services/turn-sound.service';
 import { Gameplay } from './gameplay';
+import { completeRound, createDeck, prepareGame, TEST_NOW } from '../../testing/game-fixtures';
+import { provideTranslations } from '../../core/i18n/translation.service';
 
 describe('Gameplay controls', () => {
   const initialState: GameState = {
@@ -63,6 +65,7 @@ describe('Gameplay controls', () => {
       imports: [Gameplay],
       providers: [
         provideRouter([]),
+        ...provideTranslations(),
         { provide: GameService, useValue: game },
         { provide: TimerService, useValue: { running, remaining: signal(45) } },
       ],
@@ -93,6 +96,7 @@ describe('Gameplay controls', () => {
     ).find((button) => button.textContent?.includes('Start Turn'));
     expect(start).toBeDefined();
     start!.click();
+    fixture.detectChanges();
     expect(enable).toHaveBeenCalledOnce();
     expect(game.startTurn).not.toHaveBeenCalled();
     vi.advanceTimersByTime(3300);
@@ -243,35 +247,18 @@ describe('Pre-turn confirmation', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    vi.setSystemTime(TEST_NOW);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [Gameplay],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), ...provideTranslations()],
     });
     vi.spyOn(TestBed.inject(TurnSoundService), 'enable').mockImplementation(() => {});
     vi.spyOn(TestBed.inject(TurnSoundService), 'play').mockImplementation(() => {});
     game = TestBed.inject(GameService);
     timer = TestBed.inject(TimerService);
-    game.newGame();
-    game.setupTeams(
-      ['A', 'B'].map((team) => ({
-        id: team,
-        name: `Team ${team}`,
-        players: [1, 2].map((player) => ({
-          id: `${team}${player}`,
-          name: `Player ${team}${player}`,
-        })),
-      })),
-    );
-    game.startGame({
-      id: 'test-deck',
-      name: 'Test deck',
-      cards: Array.from({ length: 50 }, (_, index) => ({
-        id: `card-${index}`,
-        name: `Secret character ${index}`,
-      })),
-    });
+    prepareGame(game, createDeck(50, { cardNamePrefix: 'Secret character' }));
   });
 
   afterEach(() => {
@@ -285,8 +272,7 @@ describe('Pre-turn confirmation', () => {
     'hides cards and waits for confirmation before each turn in round %i',
     (round) => {
       for (let index = 1; index < round; index++) {
-        game.startTurn();
-        for (let card = 0; card < 50; card++) game.correct();
+        completeRound(game);
         game.nextRound();
       }
       const startTimer = vi.spyOn(timer, 'start');
@@ -354,6 +340,7 @@ describe('Pre-turn confirmation', () => {
       expect(game.state()!.turn).toBeNull();
 
       (element.querySelector('.start-turn') as HTMLButtonElement).click();
+      fixture.detectChanges();
       vi.advanceTimersByTime(3300);
       expect(startTimer).toHaveBeenCalledTimes(2);
       expect(timer.remaining()).toBe(60);
@@ -365,6 +352,7 @@ describe('Pre-turn confirmation', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     (element.querySelector('.start-turn') as HTMLButtonElement).click();
+    fixture.detectChanges();
     vi.advanceTimersByTime(3300);
     vi.advanceTimersByTime(60_000);
     fixture.detectChanges();
@@ -380,10 +368,11 @@ describe('Pre-turn confirmation', () => {
     const fixture = TestBed.createComponent(Gameplay);
     fixture.detectChanges();
     fixture.componentInstance.startTurn();
+    fixture.detectChanges();
     vi.advanceTimersByTime(1000);
     fixture.componentInstance.startTurn();
     fixture.detectChanges();
-    expect(fixture.componentInstance.countdown()).toBe(2);
+    expect(fixture.nativeElement.querySelector('.countdown-value').textContent.trim()).toBe('2');
     expect(fixture.nativeElement.querySelector('.start-turn')).toBeNull();
     vi.advanceTimersByTime(2300);
     expect(startTimer).toHaveBeenCalledOnce();
@@ -398,6 +387,7 @@ describe('Pre-turn confirmation', () => {
       const fixture = TestBed.createComponent(Gameplay);
       fixture.detectChanges();
       fixture.componentInstance.startTurn();
+      fixture.detectChanges();
       vi.advanceTimersByTime(elapsed);
       fixture.destroy();
       vi.advanceTimersByTime(10_000);
@@ -407,4 +397,20 @@ describe('Pre-turn confirmation', () => {
       expect(game.currentCard()).toBeNull();
     },
   );
+
+  it('cancels preparation when the game leaves the playing phase', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const startTimer = vi.spyOn(timer, 'start');
+    const fixture = TestBed.createComponent(Gameplay);
+    fixture.detectChanges();
+    fixture.componentInstance.startTurn();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(1000);
+    game.newGame();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(10_000);
+    expect(startTimer).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.turn-countdown')).toBeNull();
+    expect(game.state()!.turn).toBeNull();
+  });
 });

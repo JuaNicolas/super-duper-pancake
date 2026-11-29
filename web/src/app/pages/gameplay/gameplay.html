@@ -1,61 +1,43 @@
 @if (game.state(); as state) {
-  @if (countdown(); as step) {
-    <section
-      class="turn-countdown"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Turn countdown"
-      aria-describedby="countdown-hint"
-      cdkTrapFocus
-    >
-      <p class="countdown-label">Get ready</p>
-      <div
-        #countdownValue
-        class="countdown-value"
-        tabindex="0"
-        aria-live="assertive"
-        aria-atomic="true"
-      >
-        <!-- Recreate the numeral to restart its entry animation at each step. -->
-        @for (value of [step]; track value.toString()) {
-          <span class="countdown-number">{{ value }}</span>
-        }
-      </div>
-      <p id="countdown-hint">The timer has not started yet.</p>
-    </section>
+  @if (preparing()) {
+    <app-turn-countdown (completed)="completeCountdown()" />
   } @else if (state.turn) {
     <div class="turn-header">
       <div>
         <p class="eyebrow">
-          Round {{ state.round }} of 3 ·
-          {{ state.round === 1 ? 'Describe' : state.round === 2 ? 'One word' : 'Mime' }}
+          {{ 'game.round' | translate: { round: state.round, count: roundCount } }} ·
+          {{ roundRules[state.round].label | translate }}
         </p>
         <p class="turn-player">{{ game.activeTeam()?.name }} · {{ game.activePlayer()?.name }}</p>
       </div>
-      <a mat-button routerLink="/rules">Rules</a>
+      <a mat-button routerLink="/rules">{{ 'common.rules' | translate }}</a>
     </div>
     <div class="turn-timer">
-      <span>Time left</span>
-      <strong role="timer" aria-label="Seconds remaining">{{ timer.remaining() }}s</strong>
+      <span>{{ 'game.timeLeft' | translate }}</span>
+      <strong role="timer" [attr.aria-label]="'game.secondsLabel' | translate">{{
+        'game.seconds' | translate: { seconds: timer.remaining() }
+      }}</strong>
       <mat-progress-bar
         mode="determinate"
-        [value]="(timer.remaining() / 60) * 100"
-        aria-label="Turn time remaining"
+        [value]="(timer.remaining() / turnDurationSeconds) * 100"
+        [attr.aria-label]="'game.timerLabel' | translate"
       />
     </div>
     @if (turnSound.status() !== 'ready') {
       <div class="sound-notice">
         @if (turnSound.status() === 'unavailable') {
-          <span>Sound unavailable. Check your device or try again.</span>
+          <span>{{ 'game.soundUnavailable' | translate }}</span>
         } @else {
-          <span>Enable sound for the end-of-turn alarm.</span>
+          <span>{{ 'game.enableNotice' | translate }}</span>
         }
         <button mat-button type="button" (click)="turnSound.enable()">
-          {{ turnSound.status() === 'unavailable' ? 'Try again' : 'Enable sound' }}
+          {{
+            (turnSound.status() === 'unavailable' ? 'game.retry' : 'game.enableSound') | translate
+          }}
         </button>
       </div>
     }
-    <section class="active-play" aria-label="Current card">
+    <section class="active-play" [attr.aria-label]="'game.currentCard' | translate">
       <div class="swipe-stage">
         <div
           class="swipe-card"
@@ -73,71 +55,69 @@
           @if (swipeFeedback()) {
             <span class="swipe-feedback" aria-hidden="true">{{ swipeFeedback() }}</span>
           }
-          <p class="eyebrow">Teammates: look away</p>
+          <p class="eyebrow">{{ 'game.lookAway' | translate }}</p>
           <h2 #cardHeading class="character" tabindex="-1">{{ game.currentCard()?.name }}</h2>
           <p class="swipe-hint">
-            @if (state.round === 1) {
-              Swipe right for correct
+            @if (!roundRules[state.round].canPass) {
+              {{ 'game.swipeRight' | translate }}
             } @else {
-              Swipe left to pass · right for correct
+              {{ 'game.swipeBoth' | translate }}
             }
           </p>
         </div>
       </div>
       <div class="turn-actions">
-        <button mat-stroked-button [disabled]="!game.canPass()" (click)="game.pass()">Pass</button>
+        <button mat-stroked-button [disabled]="!game.canPass()" (click)="game.pass()">
+          {{ 'game.pass' | translate }}
+        </button>
         <button mat-flat-button [disabled]="!timer.running()" (click)="game.correct()">
-          Correct +1
+          {{ 'game.correct' | translate }}
         </button>
       </div>
-      @if (state.round === 1) {
-        <p class="pass-note">Passing is not allowed in round one.</p>
+      @if (!roundRules[state.round].canPass) {
+        <p class="pass-note">{{ 'game.noPass' | translate }}</p>
       }
       <div class="turn-footer">
-        <p role="status">{{ state.remainingCardIds.length }} / 50 cards remaining</p>
-        <button mat-button (click)="game.endTurn()">End turn early</button>
+        <p role="status">
+          {{
+            'game.remaining'
+              | translate: { remaining: state.remainingCardIds.length, count: cardCount }
+          }}
+        </p>
+        <button mat-button (click)="game.endTurn()">{{ 'game.end' | translate }}</button>
       </div>
     </section>
     <details class="score-details panel">
-      <summary>Show scores</summary>
-      <app-scoreboard />
+      <summary>{{ 'game.scores' | translate }}</summary>
+      <app-scoreboard [scores]="game.scores()" />
     </details>
   } @else {
     <section class="pre-turn" aria-labelledby="handoff-title">
       <div class="actions spread">
         <p class="eyebrow">
-          Round {{ state.round }} of 3 ·
-          {{ state.round === 1 ? 'Describe' : state.round === 2 ? 'One word' : 'Mime' }}
+          {{ 'game.round' | translate: { round: state.round, count: roundCount } }} ·
+          {{ roundRules[state.round].label | translate }}
         </p>
-        <a mat-button routerLink="/rules">Round rules</a>
+        <a mat-button routerLink="/rules">{{ 'game.roundRules' | translate }}</a>
       </div>
       <mat-card class="handoff-card" appearance="outlined">
         <mat-card-content>
           <h1 #handoffHeading id="handoff-title" tabindex="-1">
-            Pass the device to the clue giver
+            {{ 'game.handoff' | translate }}
           </h1>
           <dl class="handoff-players">
             <div>
-              <dt>Current team</dt>
+              <dt>{{ 'game.team' | translate }}</dt>
               <dd>{{ game.activeTeam()?.name }}</dd>
             </div>
             <div>
-              <dt>Clue giver</dt>
+              <dt>{{ 'game.giver' | translate }}</dt>
               <dd>{{ game.activePlayer()?.name }}</dd>
             </div>
           </dl>
-          <p>
-            {{
-              state.round === 1
-                ? 'Unlimited clues. No names or parts of names. No passing.'
-                : state.round === 2
-                  ? 'Only one word per card. Passing is allowed.'
-                  : 'Mime only. No speaking. Passing is allowed.'
-            }}
-          </p>
+          <p>{{ roundRules[state.round].handoff | translate }}</p>
           <p id="handoff-clock" class="muted">
-            Press Start Turn for a 3-second countdown. Cards stay hidden and the 60-second timer
-            starts after GO!
+            {{ 'game.prepare' | translate: { seconds: turnDurationSeconds } }}
           </p>
           <button
             mat-flat-button
@@ -146,14 +126,19 @@
             aria-describedby="handoff-clock"
             (click)="startTurn()"
           >
-            Start Turn
+            {{ 'game.start' | translate }}
           </button>
-          <p class="muted">{{ state.remainingCardIds.length }} / 50 cards remaining</p>
+          <p class="muted">
+            {{
+              'game.remaining'
+                | translate: { remaining: state.remainingCardIds.length, count: cardCount }
+            }}
+          </p>
         </mat-card-content>
       </mat-card>
       <details class="score-details panel">
-        <summary>Show scores</summary>
-        <app-scoreboard />
+        <summary>{{ 'game.scores' | translate }}</summary>
+        <app-scoreboard [scores]="game.scores()" />
       </details>
     </section>
   }

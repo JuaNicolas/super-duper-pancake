@@ -1,0 +1,25 @@
+<section
+  class="turn-countdown"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'countdown.label' | translate"
+  aria-describedby="countdown-hint"
+  cdkTrapFocus
+>
+  <p class="countdown-label">{{ 'countdown.ready' | translate }}</p>
+  <div
+    #countdownValue
+    class="countdown-value"
+    tabindex="0"
+    aria-live="assertive"
+    aria-atomic="true"
+  >
+    <!-- Recreate the numeral to restart its entry animation at each step. -->
+    @for (value of [step()]; track value.toString()) {
+      <span class="countdown-number">{{
+        value === 'go' ? ('countdown.go' | translate) : value
+      }}</span>
+    }
+  </div>
+  <p id="countdown-hint">{{ 'countdown.hint' | translate }}</p>
+</section>

@@ -4,9 +4,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { GameService } from '../../core/services/game.service';
 import { Scoreboard } from '../../shared/scoreboard/scoreboard';
+import { ROUND_RULES } from '../../core/game-rules';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 @Component({
-  imports: [MatButtonModule, MatCardModule, Scoreboard],
+  imports: [MatButtonModule, MatCardModule, Scoreboard, TranslatePipe],
   selector: 'app-round-summary',
   styleUrl: './round-summary.scss',
   templateUrl: './round-summary.html',
@@ -33,23 +35,9 @@ export class RoundSummary {
     });
   });
   readonly upcomingRound = computed(() => {
-    switch (this.game.state()?.round) {
-      case 1:
-        return {
-          round: 2,
-          title: 'One word only',
-          rules:
-            "Only one word may be spoken per card, never the character's name or a part of it. Passing is allowed.",
-        };
-      case 2:
-        return {
-          round: 3,
-          title: 'Mime only',
-          rules: 'No speaking or sound effects. Act out the character. Passing is allowed.',
-        };
-      default:
-        return null;
-    }
+    const state = this.game.state();
+    const nextRound = state ? ROUND_RULES[state.round].nextRound : null;
+    return nextRound === null ? null : { round: nextRound, ...ROUND_RULES[nextRound] };
   });
 
   constructor() {
