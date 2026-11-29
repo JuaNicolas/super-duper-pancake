@@ -38,6 +38,7 @@ export interface Turn {
 export interface GameState {
   phase: 'setup' | 'deck-selection' | 'playing' | 'round-summary' | 'finished';
   teams: Team[];
+  // Original 50-card selection; each round tracks only its remaining IDs.
   deck: CharacterCard[];
   remainingCardIds: string[];
   currentCardId: string | null;

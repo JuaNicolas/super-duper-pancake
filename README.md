@@ -65,12 +65,19 @@ web/
 ## Playing and persistence
 
 Add at least four players, create balanced teams, and choose a deck with at
-least 50 characters. Exactly 50 cards are selected and reused in all three
-rounds. Teams alternate turns and rotate clue givers. Each correct answer
-awards one point. Unsolved cards return; passing is disabled in round one.
+least 50 characters. Exactly 50 cards are selected once at game start and stored
+as the original game deck. Rounds two and three reset their remaining card IDs
+from this stored selection; no new cards are selected or generated. Card IDs
+and character names stay unchanged, even if the source deck is edited or the
+game is reloaded. Teams alternate turns and rotate clue givers. Each correct
+answer awards one point. Unsolved cards return; passing is disabled in round one.
 Before every turn, a confirmation screen shows the round, team, and clue giver.
 Pass the device to that player; cards stay hidden and the timer stays stopped
-until they press Start Turn. The screen returns after each turn ends.
+until they press Start Turn. A fullscreen 3, 2, 1 countdown follows, with each
+number shown for one second and GO! shown for 300 ms. Cards remain hidden and
+the full 60-second turn starts only after GO! finishes. The countdown respects
+reduced-motion settings; leaving or refreshing during it returns to confirmation
+without starting a turn. The confirmation screen returns after each turn ends.
 At the start of every turn in all three rounds, only the remaining cards are
 shuffled using Fisher-Yates. Their order changes whenever at least two cards
 remain; guessed cards stay out until the next round. With two cards, changing
@@ -81,6 +88,12 @@ This protection survives refreshes and round transitions. Refreshing or
 resuming an active turn preserves its card order. Older saved games begin
 tracking the last displayed card when their next turn ends.
 Clue restrictions are enforced by players, not speech recognition.
+
+After rounds one and two, a transition screen shows the completed round,
+each team's round score and game total, and expandable lists of their guessed
+cards. It explains the next round's one-word or mime-only rules. Start Next
+Round restores the original deck and opens the handoff screen; it does not
+start the timer. Completion animations respect reduced-motion settings.
 
 During a turn, use the Correct and Pass buttons, or swipe the card right for
 correct and left to pass on a touchscreen. Passing remains disabled in round

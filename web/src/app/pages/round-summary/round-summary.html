@@ -1,19 +1,74 @@
-<p class="eyebrow">Take a breather</p>
-<h1>Round {{ game.state()?.round }} complete!</h1>
-<p class="lead">All 50 characters guessed. Keep them in mind: the same deck returns next round.</p>
-<section class="panel"><app-scoreboard /></section>
-<section class="grid two">
-  @for (stat of statistics(); track stat.teamId) {
-    <div class="panel">
-      <h2>{{ stat.name }}</h2>
-      <p>
-        <strong>{{ stat.rounds[(game.state()?.round ?? 1) - 1] }}</strong> correct guesses this
-        round
+@if (game.state(); as state) {
+  @if (state.phase === 'round-summary') {
+    <header class="round-complete">
+      <p class="eyebrow">Take a breather</p>
+      <div class="completion-badge" aria-hidden="true">50<span>cards guessed</span></div>
+      <h1 #summaryHeading tabindex="-1">Round {{ state.round }} complete!</h1>
+      <p class="lead">
+        All 50 characters guessed. Give both teams a round of applause: the same deck returns next
+        round.
       </p>
-      <p>{{ stat.turns }} turns played · {{ stat.passes }} passes</p>
-    </div>
+    </header>
+
+    <section class="team-statistics" aria-label="Completed round scores and guessed cards">
+      @for (stat of statistics(); track stat.teamId) {
+        <mat-card
+          class="team-card"
+          appearance="outlined"
+          [attr.aria-labelledby]="'team-' + stat.teamId"
+        >
+          <mat-card-header>
+            <h2 mat-card-title [id]="'team-' + stat.teamId">{{ stat.name }}</h2>
+          </mat-card-header>
+          <mat-card-content>
+            <dl class="score-metrics">
+              <div>
+                <dt>This round</dt>
+                <dd>{{ stat.roundScore }} points</dd>
+              </div>
+              <div>
+                <dt>Game total</dt>
+                <dd>{{ stat.total }} points</dd>
+              </div>
+            </dl>
+            <p class="muted">{{ stat.turns }} turns played · {{ stat.passes }} passes</p>
+            <details class="guessed-cards">
+              <summary>Cards guessed: {{ stat.guessedCards.length }}</summary>
+              @if (stat.guessedCards.length) {
+                <ul [attr.aria-label]="'Cards guessed by ' + stat.name">
+                  @for (card of stat.guessedCards; track card.id) {
+                    <li>{{ card.name }}</li>
+                  }
+                </ul>
+              } @else {
+                <p>No cards guessed this round.</p>
+              }
+            </details>
+          </mat-card-content>
+        </mat-card>
+      }
+    </section>
+
+    @if (upcomingRound(); as next) {
+      <mat-card class="next-round-card" appearance="outlined" aria-labelledby="next-round-title">
+        <mat-card-content>
+          <p class="eyebrow">Up next: Round {{ next.round }}</p>
+          <h2 id="next-round-title">{{ next.title }}</h2>
+          <p>{{ next.rules }}</p>
+          <p class="muted">
+            The same 50 characters return. Pass the device to the next clue giver after continuing.
+            The timer stays stopped until they confirm and the countdown finishes.
+          </p>
+          <button mat-flat-button class="start-next-round" type="button" (click)="continue()">
+            Start Next Round
+          </button>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    <details class="round-scoreboard panel">
+      <summary>Scores by round</summary>
+      <app-scoreboard />
+    </details>
   }
-</section>
-<button mat-flat-button (click)="continue()">
-  Continue to round {{ (game.state()?.round ?? 1) + 1 }}
-</button>
+}
