@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CharacterCard, Deck, GameState, Round, Team } from '../models/game.models';
+import { shuffleCards } from '../utils/shuffle-cards';
 import { StorageService } from './storage.service';
 import { TimerService } from './timer.service';
 import { TurnSoundService } from './turn-sound.service';
@@ -110,7 +111,7 @@ export class GameService {
     if (state.phase !== 'deck-selection') throw new Error('Set up your teams first.');
     if (!validDeck(deck) || deck.cards.length < 50)
       throw new Error('Choose a deck with at least 50 unique cards.');
-    const cards = shuffle(structuredClone(deck.cards)).slice(0, 50);
+    const cards = shuffleCards(structuredClone(deck.cards)).slice(0, 50);
     this.commit({
       ...state,
       phase: 'playing',
@@ -126,6 +127,18 @@ export class GameService {
       return;
     }
     if (state.phase !== 'playing') throw new Error('A turn cannot start now.');
+    const remainingCardIds = shuffleCards(state.remainingCardIds);
+    if (
+      remainingCardIds.length > 1 &&
+      remainingCardIds.every((id, index) => id === state.remainingCardIds[index])
+    ) {
+      // Fisher-Yates can return the original order; force a change without retrying.
+      const other = 1 + Math.floor(Math.random() * (remainingCardIds.length - 1));
+      [remainingCardIds[0], remainingCardIds[other]] = [
+        remainingCardIds[other],
+        remainingCardIds[0],
+      ];
+    }
     this.dismissTimeUp();
     const team = state.teams[state.activeTeamIndex];
     const startedAt = Date.now();
@@ -139,7 +152,7 @@ export class GameService {
       startedAt,
       endsAt: startedAt + TURN_DURATION_MS,
     };
-    this.commit({ ...state, turn, currentCardId: state.remainingCardIds[0] });
+    this.commit({ ...state, turn, remainingCardIds, currentCardId: remainingCardIds[0] });
     this.resumeTimer(turn.id, turn.endsAt);
   }
 
@@ -192,7 +205,7 @@ export class GameService {
       ...state,
       phase: 'playing',
       round: (state.round + 1) as Round,
-      remainingCardIds: shuffle(state.deck.map((card) => card.id)),
+      remainingCardIds: shuffleCards(state.deck.map((card) => card.id)),
       currentCardId: null,
     });
   }
@@ -259,12 +272,4 @@ export class GameService {
     this.stateValue.set(state);
     this.storage.write(GAME_STORAGE_KEY, state);
   }
-}
-
-function shuffle<T>(items: T[]): T[] {
-  for (let index = items.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [items[index], items[other]] = [items[other], items[index]];
-  }
-  return items;
 }
