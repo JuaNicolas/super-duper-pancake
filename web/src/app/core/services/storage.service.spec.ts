@@ -5,7 +5,11 @@ describe('StorageService', () => {
   const storage = new StorageService();
 
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   it('reads, writes and removes JSON records', () => {
     expect(storage.read('missing')).toBeNull();
@@ -45,6 +49,14 @@ describe('StorageService', () => {
     });
     expect(storage.read('test')).toBeNull();
     expect(() => storage.write('test', {})).not.toThrow();
+    expect(() => storage.remove('test')).not.toThrow();
+  });
+
+  it('permits in-memory operation when the browser has no localStorage API', () => {
+    vi.stubGlobal('localStorage', undefined);
+
+    expect(storage.read('test')).toBeNull();
+    expect(() => storage.write('test', { progress: 1 })).not.toThrow();
     expect(() => storage.remove('test')).not.toThrow();
   });
 });

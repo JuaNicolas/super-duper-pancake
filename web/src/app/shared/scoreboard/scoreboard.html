@@ -1,19 +1,21 @@
 <div class="table-scroll">
   <table>
     <caption>
-      Team scoreboard
+      {{
+        'scoreboard.caption' | translate
+      }}
     </caption>
     <thead>
       <tr>
-        <th scope="col">Team</th>
-        <th scope="col">Round 1</th>
-        <th scope="col">Round 2</th>
-        <th scope="col">Round 3</th>
-        <th scope="col">Total</th>
+        <th scope="col">{{ 'scoreboard.team' | translate }}</th>
+        <th scope="col">{{ 'common.round' | translate: { round: 1 } }}</th>
+        <th scope="col">{{ 'common.round' | translate: { round: 2 } }}</th>
+        <th scope="col">{{ 'common.round' | translate: { round: 3 } }}</th>
+        <th scope="col">{{ 'scoreboard.total' | translate }}</th>
       </tr>
     </thead>
     <tbody>
-      @for (score of game.scores(); track score.teamId) {
+      @for (score of scores(); track score.teamId) {
         <tr>
           <th scope="row">{{ score.name }}</th>
           @for (points of score.rounds; track $index) {

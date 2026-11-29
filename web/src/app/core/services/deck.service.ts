@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Deck } from '../models/game.models';
 import { MAX_STORAGE_CHARACTERS, StorageService } from './storage.service';
 import { validDeck } from './validation';
+import { TranslationService } from '../i18n/translation.service';
 
 export const DECK_STORAGE_KEY = 'party-cards.decks.v1';
 
@@ -85,6 +86,7 @@ const BUILT_IN: Deck = {
 
 @Injectable({ providedIn: 'root' })
 export class DeckService {
+  private readonly translation = inject(TranslationService);
   private readonly storage = inject(StorageService);
   private readonly decksValue = signal<Deck[]>([structuredClone(BUILT_IN)]);
   readonly decks = this.decksValue.asReadonly();
@@ -104,43 +106,40 @@ export class DeckService {
   }
 
   save(deck: Deck): void {
-    if (!validDeck(deck))
-      throw new Error('Invalid deck. Use unique cards with short names (maximum 1,000 cards).');
+    if (!validDeck(deck)) throw this.translation.error('errors.invalidDeck');
     if (deck.builtIn || deck.id === BUILT_IN.id)
-      throw new Error('The built-in deck cannot be changed.');
+      throw this.translation.error('errors.builtInChange');
     const existing = this.decksValue().filter((item) => item.id !== deck.id);
-    if (existing.length >= 51) throw new Error('You can store at most 50 custom decks.');
+    if (existing.length >= 51) throw this.translation.error('errors.deckLimit');
     const next = [...existing, { ...structuredClone(deck), builtIn: false }];
     if (JSON.stringify(next.filter((item) => !item.builtIn)).length > MAX_STORAGE_CHARACTERS)
-      throw new Error(
-        'Your deck collection is too large to save. Remove some decks or cards first.',
-      );
+      throw this.translation.error('errors.collectionSize');
     this.decksValue.set(next);
     this.persist();
   }
 
   delete(id: string): void {
-    if (id === BUILT_IN.id) throw new Error('The built-in deck cannot be deleted.');
+    if (id === BUILT_IN.id) throw this.translation.error('errors.builtInDelete');
     this.decksValue.set(this.decksValue().filter((deck) => deck.id !== id));
     this.persist();
   }
 
   importJson(json: string): void {
     if (typeof json !== 'string' || json.length > 300_000)
-      throw new Error('The deck file is too large.');
+      throw this.translation.error('errors.deckFileSize');
     let value: unknown;
     try {
       value = JSON.parse(json);
     } catch {
-      throw new Error('The deck file is not valid JSON.');
+      throw this.translation.error('errors.invalidJson');
     }
-    if (!validDeck(value)) throw new Error('The deck file has an invalid format.');
+    if (!validDeck(value)) throw this.translation.error('errors.deckFormat');
     this.save(value);
   }
 
   exportJson(id: string): string {
     const deck = this.decksValue().find((item) => item.id === id);
-    if (!deck) throw new Error('Deck not found.');
+    if (!deck) throw this.translation.error('errors.deckNotFound');
     // Exports are portable custom decks, including when based on the built-in deck.
     return JSON.stringify(
       {

@@ -23,6 +23,13 @@ export interface Deck {
 
 export type Round = 1 | 2 | 3;
 
+export interface TeamScore {
+  teamId: string;
+  name: string;
+  total: number;
+  rounds: number[];
+}
+
 export interface Turn {
   id: string;
   teamId: string;

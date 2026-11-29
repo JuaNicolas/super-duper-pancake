@@ -7,7 +7,8 @@ import {
   RouterStateSnapshot,
 } from '@angular/router';
 import { GameService } from './core/services/game.service';
-import { gamePath, routes } from './app.routes';
+import { routes } from './app.routes';
+import { gamePath } from './core/game-path';
 
 describe('Game navigation', () => {
   it('maps saved phases to resumable pages', () => {

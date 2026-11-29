@@ -5,6 +5,8 @@ import { GameService } from '../../core/services/game.service';
 import { TimerService } from '../../core/services/timer.service';
 import { TurnSoundService } from '../../core/services/turn-sound.service';
 import { RoundSummary } from './round-summary';
+import { completeRound as finishRound, prepareGame, TEST_NOW } from '../../testing/game-fixtures';
+import { provideTranslations } from '../../core/i18n/translation.service';
 
 describe('Round transition', () => {
   let game: GameService;
@@ -12,34 +14,17 @@ describe('Round transition', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    vi.setSystemTime(TEST_NOW);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [RoundSummary],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), ...provideTranslations()],
     });
     game = TestBed.inject(GameService);
     timer = TestBed.inject(TimerService);
     vi.spyOn(TestBed.inject(TurnSoundService), 'play').mockImplementation(() => {});
-    game.newGame();
-    game.setupTeams(
-      ['A', 'B'].map((team) => ({
-        id: team,
-        name: `Team ${team}`,
-        players: [1, 2].map((player) => ({
-          id: `${team}${player}`,
-          name: `Player ${team}${player}`,
-        })),
-      })),
-    );
-    game.startGame({
-      id: 'test-deck',
-      name: 'Test deck',
-      cards: Array.from({ length: 50 }, (_, index) => ({
-        id: `card-${index}`,
-        name: `Character ${index}`,
-      })),
-    });
+    prepareGame(game);
   });
 
   afterEach(() => {
@@ -133,8 +118,7 @@ describe('Round transition', () => {
   );
 
   it('shows an empty guessed-card list for a team that scored no points', () => {
-    game.startTurn();
-    for (let index = 0; index < 50; index++) game.correct();
+    finishRound(game);
     const fixture = TestBed.createComponent(RoundSummary);
     fixture.detectChanges();
     const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.team-card');
@@ -142,5 +126,32 @@ describe('Round transition', () => {
     expect(cards[1].textContent).toContain('Cards guessed: 0');
     expect(cards[1].textContent).toContain('No cards guessed this round.');
     expect(cards[1].querySelector('ul')).toBeNull();
+  });
+
+  it('shows only current-round turns and passes while retaining cumulative points', () => {
+    finishRound(game);
+    game.nextRound();
+    game.startTurn();
+    const passed = game.currentCard()!.id;
+    game.pass();
+    const guessed = game.currentCard()!.id;
+    game.correct();
+    game.endTurn();
+
+    finishRound(game);
+    const fixture = TestBed.createComponent(RoundSummary);
+    fixture.detectChanges();
+    const stats = fixture.componentInstance.statistics();
+
+    expect(stats.map(({ roundScore, turns, passes }) => [roundScore, turns, passes])).toEqual([
+      [49, 1, 0],
+      [1, 1, 1],
+    ]);
+    expect(stats.map((stat) => stat.total)).toEqual([99, 1]);
+    expect(stats[1].guessedCards.map((card) => card.id)).toEqual([guessed]);
+    expect(stats[0].guessedCards.map((card) => card.id)).toContain(passed);
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.team-card');
+    expect(cards[1].textContent).toContain('1 turns played · 1 passes');
+    expect(cards[1].querySelector('summary')!.textContent).toContain('Cards guessed: 1');
   });
 });

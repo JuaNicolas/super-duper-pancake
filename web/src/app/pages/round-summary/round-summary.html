@@ -1,16 +1,19 @@
 @if (game.state(); as state) {
   @if (state.phase === 'round-summary') {
     <header class="round-complete">
-      <p class="eyebrow">Take a breather</p>
-      <div class="completion-badge" aria-hidden="true">50<span>cards guessed</span></div>
-      <h1 #summaryHeading tabindex="-1">Round {{ state.round }} complete!</h1>
+      <p class="eyebrow">{{ 'summary.eyebrow' | translate }}</p>
+      <div class="completion-badge" aria-hidden="true">
+        {{ state.deck.length }}<span>{{ 'summary.guessed' | translate }}</span>
+      </div>
+      <h1 #summaryHeading tabindex="-1">
+        {{ 'summary.title' | translate: { round: state.round } }}
+      </h1>
       <p class="lead">
-        All 50 characters guessed. Give both teams a round of applause: the same deck returns next
-        round.
+        {{ 'summary.lead' | translate: { count: state.deck.length } }}
       </p>
     </header>
 
-    <section class="team-statistics" aria-label="Completed round scores and guessed cards">
+    <section class="team-statistics" [attr.aria-label]="'summary.statistics' | translate">
       @for (stat of statistics(); track stat.teamId) {
         <mat-card
           class="team-card"
@@ -23,25 +26,29 @@
           <mat-card-content>
             <dl class="score-metrics">
               <div>
-                <dt>This round</dt>
-                <dd>{{ stat.roundScore }} points</dd>
+                <dt>{{ 'summary.thisRound' | translate }}</dt>
+                <dd>{{ 'common.points' | translate: { count: stat.roundScore } }}</dd>
               </div>
               <div>
-                <dt>Game total</dt>
-                <dd>{{ stat.total }} points</dd>
+                <dt>{{ 'summary.total' | translate }}</dt>
+                <dd>{{ 'common.points' | translate: { count: stat.total } }}</dd>
               </div>
             </dl>
-            <p class="muted">{{ stat.turns }} turns played · {{ stat.passes }} passes</p>
+            <p class="muted">
+              {{ 'summary.turns' | translate: { turns: stat.turns, passes: stat.passes } }}
+            </p>
             <details class="guessed-cards">
-              <summary>Cards guessed: {{ stat.guessedCards.length }}</summary>
+              <summary>
+                {{ 'summary.cards' | translate: { count: stat.guessedCards.length } }}
+              </summary>
               @if (stat.guessedCards.length) {
-                <ul [attr.aria-label]="'Cards guessed by ' + stat.name">
+                <ul [attr.aria-label]="'summary.cardsLabel' | translate: { name: stat.name }">
                   @for (card of stat.guessedCards; track card.id) {
                     <li>{{ card.name }}</li>
                   }
                 </ul>
               } @else {
-                <p>No cards guessed this round.</p>
+                <p>{{ 'summary.none' | translate }}</p>
               }
             </details>
           </mat-card-content>
@@ -52,23 +59,22 @@
     @if (upcomingRound(); as next) {
       <mat-card class="next-round-card" appearance="outlined" aria-labelledby="next-round-title">
         <mat-card-content>
-          <p class="eyebrow">Up next: Round {{ next.round }}</p>
-          <h2 id="next-round-title">{{ next.title }}</h2>
-          <p>{{ next.rules }}</p>
+          <p class="eyebrow">{{ 'summary.next' | translate: { round: next.round } }}</p>
+          <h2 id="next-round-title">{{ next.title | translate }}</h2>
+          <p>{{ next.description | translate }}</p>
           <p class="muted">
-            The same 50 characters return. Pass the device to the next clue giver after continuing.
-            The timer stays stopped until they confirm and the countdown finishes.
+            {{ 'summary.handoff' | translate: { count: state.deck.length } }}
           </p>
           <button mat-flat-button class="start-next-round" type="button" (click)="continue()">
-            Start Next Round
+            {{ 'summary.start' | translate }}
           </button>
         </mat-card-content>
       </mat-card>
     }
 
     <details class="round-scoreboard panel">
-      <summary>Scores by round</summary>
-      <app-scoreboard />
+      <summary>{{ 'summary.scores' | translate }}</summary>
+      <app-scoreboard [scores]="game.scores()" />
     </details>
   }
 }

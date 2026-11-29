@@ -1,5 +1,7 @@
+import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { TimerService } from './timer.service';
+import { provideTranslations } from '../i18n/translation.service';
 
 describe('TimerService', () => {
   let timer: TimerService;
@@ -7,11 +9,13 @@ describe('TimerService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
-    timer = new TimerService();
+    TestBed.configureTestingModule({ providers: [...provideTranslations()] });
+    timer = TestBed.inject(TimerService);
   });
 
   afterEach(() => {
-    timer.ngOnDestroy();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -30,9 +34,11 @@ describe('TimerService', () => {
     expect(expired).toHaveBeenCalledTimes(1);
   });
 
-  it('expires immediately for a past deadline', () => {
+  it.each([-1, 0])('expires immediately when the deadline is %i ms from now', (offset) => {
     const expired = vi.fn();
-    timer.start(Date.now() - 1, expired);
+
+    timer.start(Date.now() + offset, expired);
+
     expect(expired).toHaveBeenCalledTimes(1);
     expect(timer.running()).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
@@ -57,8 +63,49 @@ describe('TimerService', () => {
     expect(timer.running()).toBe(false);
   });
 
-  it('rejects invalid deadlines', () => {
-    expect(() => timer.start(NaN, () => {})).toThrow();
-    expect(() => timer.start(Infinity, () => {})).toThrow();
+  it.each([NaN, Infinity, -Infinity, -1])(
+    'rejects deadline %s without cancelling an already running timer',
+    (deadline) => {
+      const expired = vi.fn();
+      const invalidExpiry = vi.fn();
+      timer.start(Date.now() + 1000, expired);
+
+      expect(() => timer.start(deadline, invalidExpiry)).toThrow('Invalid turn deadline.');
+      vi.advanceTimersByTime(1000);
+
+      expect(expired).toHaveBeenCalledOnce();
+      expect(invalidExpiry).not.toHaveBeenCalled();
+      expect(timer.running()).toBe(false);
+    },
+  );
+
+  it('allows an expiry callback to start a fresh timer without the old timer stopping it', () => {
+    const nextExpiry = vi.fn();
+    const firstExpiry = vi.fn(() => timer.start(Date.now() + 2000, nextExpiry));
+    timer.start(Date.now() + 1000, firstExpiry);
+
+    vi.advanceTimersByTime(1000);
+
+    expect(firstExpiry).toHaveBeenCalledOnce();
+    expect(nextExpiry).not.toHaveBeenCalled();
+    expect(timer.running()).toBe(true);
+    expect(timer.remaining()).toBe(2);
+    expect(vi.getTimerCount()).toBe(1);
+
+    vi.advanceTimersByTime(2000);
+    expect(nextExpiry).toHaveBeenCalledOnce();
+    expect(timer.running()).toBe(false);
+  });
+
+  it('suppresses late expiration when Angular destroys the injector', () => {
+    const expired = vi.fn();
+    timer.start(Date.now() + 1000, expired);
+
+    TestBed.resetTestingModule();
+    vi.advanceTimersByTime(2000);
+
+    expect(expired).not.toHaveBeenCalled();
+    expect(timer.running()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

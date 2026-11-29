@@ -1,16 +1,19 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { CharacterCard, Deck, GameState, Round, Team } from '../models/game.models';
+import { CharacterCard, Deck, GameState, Team, TeamScore } from '../models/game.models';
+import { GAME_CARD_COUNT, ROUNDS, ROUND_RULES, TURN_DURATION_MS } from '../game-rules';
 import { shuffleCards } from '../utils/shuffle-cards';
 import { StorageService } from './storage.service';
 import { TimerService } from './timer.service';
 import { TurnSoundService } from './turn-sound.service';
-import { TURN_DURATION_MS, validGameState } from './game-state.validation';
+import { validGameState } from './game-state.validation';
 import { validDeck, validTeams } from './validation';
+import { TranslationService } from '../i18n/translation.service';
 
 export const GAME_STORAGE_KEY = 'party-cards.game.v1';
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
+  private readonly translation = inject(TranslationService);
   private readonly storage = inject(StorageService);
   private readonly timer = inject(TimerService);
   private readonly turnSound = inject(TurnSoundService);
@@ -33,12 +36,12 @@ export class GameService {
       null
     );
   });
-  readonly scores = computed(() => {
+  readonly scores = computed<TeamScore[]>(() => {
     const state = this.state();
     if (!state) return [];
     const turns = state.turn ? [...state.turns, state.turn] : state.turns;
     return state.teams.map((team) => {
-      const rounds = [1, 2, 3].map((round) =>
+      const rounds = ROUNDS.map((round) =>
         turns
           .filter((turn) => turn.teamId === team.id && turn.round === round)
           .reduce((score, turn) => score + turn.correctCardIds.length, 0),
@@ -56,7 +59,7 @@ export class GameService {
     return (
       !!state &&
       state.phase === 'playing' &&
-      state.round > 1 &&
+      ROUND_RULES[state.round].canPass &&
       state.turn !== null &&
       this.timer.running() &&
       this.timer.remaining() > 0
@@ -94,11 +97,8 @@ export class GameService {
   setupTeams(teams: Team[]): void {
     const state = this.requireState();
     if (!['setup', 'deck-selection'].includes(state.phase))
-      throw new Error('Start a new game before changing teams.');
-    if (!validTeams(teams))
-      throw new Error(
-        'Use exactly two teams with at least two players each, balanced within one player, with unique IDs.',
-      );
+      throw this.translation.error('errors.changeTeams');
+    if (!validTeams(teams)) throw this.translation.error('errors.invalidTeams');
     this.commit({
       ...state,
       phase: 'deck-selection',
@@ -109,10 +109,10 @@ export class GameService {
 
   startGame(deck: Deck): void {
     const state = this.requireState();
-    if (state.phase !== 'deck-selection') throw new Error('Set up your teams first.');
-    if (!validDeck(deck) || deck.cards.length < 50)
-      throw new Error('Choose a deck with at least 50 unique cards.');
-    const originalDeck = shuffleCards(structuredClone(deck.cards)).slice(0, 50);
+    if (state.phase !== 'deck-selection') throw this.translation.error('errors.setupFirst');
+    if (!validDeck(deck) || deck.cards.length < GAME_CARD_COUNT)
+      throw this.translation.error('errors.deckMinimum', { count: GAME_CARD_COUNT });
+    const originalDeck = shuffleCards(structuredClone(deck.cards)).slice(0, GAME_CARD_COUNT);
     this.commit({
       ...state,
       phase: 'playing',
@@ -127,7 +127,7 @@ export class GameService {
       this.expireIfNeeded();
       return;
     }
-    if (state.phase !== 'playing') throw new Error('A turn cannot start now.');
+    if (state.phase !== 'playing') throw this.translation.error('errors.turnStart');
     const remainingCardIds = shuffleCards(state.remainingCardIds);
     if (remainingCardIds.length > 1 && remainingCardIds[0] === state.lastDisplayedCardId) {
       const other = 1 + Math.floor(Math.random() * (remainingCardIds.length - 1));
@@ -183,7 +183,7 @@ export class GameService {
   pass(): void {
     if (this.expireIfNeeded()) return;
     const state = this.requireActiveTurn();
-    if (state.round === 1) throw new Error('Passing is only allowed in rounds 2 and 3.');
+    if (!ROUND_RULES[state.round].canPass) throw this.translation.error('errors.pass');
     const id = state.currentCardId!;
     const remainingCardIds = [...state.remainingCardIds.filter((cardId) => cardId !== id), id];
     this.commit({
@@ -207,13 +207,14 @@ export class GameService {
 
   nextRound(): void {
     const state = this.requireState();
-    if (state.phase !== 'round-summary' || state.round >= 3)
-      throw new Error('There is no next round yet.');
+    const nextRound = ROUND_RULES[state.round].nextRound;
+    if (state.phase !== 'round-summary' || nextRound === null)
+      throw this.translation.error('errors.nextRound');
     this.timer.stop();
     this.commit({
       ...state,
       phase: 'playing',
-      round: (state.round + 1) as Round,
+      round: nextRound,
       remainingCardIds: shuffleCards(state.deck.map((card) => card.id)),
       currentCardId: null,
     });
@@ -255,7 +256,7 @@ export class GameService {
       ],
       phase: state.remainingCardIds.length
         ? 'playing'
-        : state.round === 3
+        : ROUND_RULES[state.round].nextRound === null
           ? 'finished'
           : 'round-summary',
     });
@@ -267,14 +268,14 @@ export class GameService {
 
   private requireState(): GameState {
     const state = this.state();
-    if (!state) throw new Error('Start a new game first.');
+    if (!state) throw this.translation.error('errors.newGame');
     return state;
   }
 
   private requireActiveTurn(): GameState {
     const state = this.requireState();
     if (state.phase !== 'playing' || !state.turn || !state.currentCardId)
-      throw new Error('Start a turn first.');
+      throw this.translation.error('errors.activeTurn');
     return state;
   }
 

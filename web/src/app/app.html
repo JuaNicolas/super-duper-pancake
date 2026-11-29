@@ -1,22 +1,33 @@
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main">{{ 'app.skip' | translate }}</a>
 @if (game.timeUp()) {
   <div class="time-up" role="alert">
     <div>
-      <strong>Time's up!</strong>
-      <span>The turn has ended.</span>
+      <strong>{{ 'app.timeUp' | translate }}</strong>
+      <span>{{ 'app.turnEnded' | translate }}</span>
       @if (!turnSound.lastPlaySucceeded()) {
-        <span>Sound unavailable. Check your device or enable sound during the next turn.</span>
+        <span>{{ 'app.soundUnavailable' | translate }}</span>
       }
     </div>
-    <button mat-stroked-button type="button" (click)="game.dismissTimeUp()">Dismiss</button>
+    <button mat-stroked-button type="button" (click)="game.dismissTimeUp()">
+      {{ 'common.dismiss' | translate }}
+    </button>
   </div>
 }
 <mat-toolbar>
-  <a class="brand" routerLink="/">Party Cards <span>Three rounds. Endless laughs.</span></a>
-  <nav aria-label="Main navigation">
-    <a mat-button routerLink="/decks" routerLinkActive="selected">Decks</a>
-    <a mat-button routerLink="/rules" routerLinkActive="selected">Rules</a>
+  <a class="brand" routerLink="/"
+    >{{ 'app.brand' | translate }} <span>{{ 'app.tagline' | translate }}</span></a
+  >
+  <nav [attr.aria-label]="'app.navigation' | translate">
+    <a mat-button routerLink="/decks" routerLinkActive="selected">{{
+      'common.decks' | translate
+    }}</a>
+    <a mat-button routerLink="/rules" routerLinkActive="selected">{{
+      'common.rules' | translate
+    }}</a>
+    <a mat-button routerLink="/settings" routerLinkActive="selected">{{
+      'common.settings' | translate
+    }}</a>
   </nav>
 </mat-toolbar>
 <main id="main" tabindex="-1"><router-outlet /></main>
-<footer>A shared screen, two teams, and 50 familiar faces. Made for game night.</footer>
+<footer>{{ 'app.footer' | translate }}</footer>

@@ -1,18 +1,20 @@
-<p class="eyebrow">Step 2 of 2</p>
-<h1>Pick your cast</h1>
-<p class="lead">We choose 50 characters from your deck. The same 50 return in every round.</p>
+<p class="eyebrow">{{ 'selection.step' | translate }}</p>
+<h1>{{ 'selection.title' | translate }}</h1>
+<p class="lead">{{ 'selection.lead' | translate: { count: cardCount } }}</p>
 <section class="grid two">
   @for (deck of decks.decks(); track deck.id) {
     <mat-card
       ><mat-card-content
-        ><p class="eyebrow">{{ deck.builtIn ? 'Starter deck' : 'Custom deck' }}</p>
-        <h2>{{ deck.name }}</h2>
-        <p>{{ deck.cards.length }} characters</p>
-        <button mat-flat-button [disabled]="deck.cards.length < 50" (click)="select(deck)">
-          Play this deck
+        ><p class="eyebrow">
+          {{ (deck.builtIn ? 'selection.starter' : 'selection.custom') | translate }}
+        </p>
+        <h2>{{ deck.builtIn ? ('decks.starterName' | translate) : deck.name }}</h2>
+        <p>{{ 'common.characters' | translate: { count: deck.cards.length } }}</p>
+        <button mat-flat-button [disabled]="deck.cards.length < cardCount" (click)="select(deck)">
+          {{ 'selection.play' | translate }}
         </button>
-        @if (deck.cards.length < 50) {
-          <p>Add {{ 50 - deck.cards.length }} more characters to play.</p>
+        @if (deck.cards.length < cardCount) {
+          <p>{{ 'selection.more' | translate: { count: cardCount - deck.cards.length } }}</p>
         }
       </mat-card-content></mat-card
     >
@@ -22,6 +24,9 @@
   <p class="error" role="alert">{{ error() }}</p>
 }
 <div class="actions">
-  <a mat-stroked-button routerLink="/decks">Create or manage decks</a
-  ><a mat-button routerLink="/team-setup">Back to teams</a>
+  <a mat-stroked-button routerLink="/decks">{{ 'selection.manage' | translate }}</a><a
+    mat-button
+    routerLink="/team-setup"
+    >{{ 'selection.back' | translate }}</a
+  >
 </div>

@@ -1,35 +1,38 @@
-<p class="eyebrow">Your collection</p>
-<h1>Make it personal</h1>
-<p class="lead">Create a cast everyone knows. Decks need at least 50 characters to play.</p>
+<p class="eyebrow">{{ 'decks.eyebrow' | translate }}</p>
+<h1>{{ 'decks.title' | translate }}</h1>
+<p class="lead">{{ 'decks.lead' | translate: { count: cardCount } }}</p>
 @if (game.state()?.phase === 'deck-selection') {
-  <a mat-stroked-button routerLink="/deck-selection">Back to deck selection</a>
+  <a mat-stroked-button routerLink="/deck-selection">{{ 'decks.back' | translate }}</a>
 }
 <section class="grid two">
   @for (deck of decks.decks(); track deck.id) {
     <div class="panel">
-      <h2>{{ deck.name }}</h2>
-      <p>{{ deck.cards.length }} characters · {{ deck.builtIn ? 'Built-in' : 'Custom' }}</p>
+      <h2>{{ deck.builtIn ? ('decks.starterName' | translate) : deck.name }}</h2>
+      <p>
+        {{ 'common.characters' | translate: { count: deck.cards.length } }} ·
+        {{ (deck.builtIn ? 'decks.builtIn' : 'decks.custom') | translate }}
+      </p>
       <div class="actions">
         <button mat-button (click)="edit(deck)">
-          {{ deck.builtIn ? 'Customize a copy' : 'Edit' }}
+          {{ (deck.builtIn ? 'decks.copy' : 'decks.edit') | translate }}
         </button>
-        <button mat-button (click)="export(deck)">Export JSON</button>
+        <button mat-button (click)="export(deck)">{{ 'decks.export' | translate }}</button>
         @if (!deck.builtIn) {
-          <button mat-button (click)="delete(deck)">Delete</button>
+          <button mat-button (click)="delete(deck)">{{ 'decks.delete' | translate }}</button>
         }
       </div>
     </div>
   }
 </section>
 <section class="panel">
-  <h2>{{ editingId ? 'Edit deck' : 'Create a deck' }}</h2>
+  <h2>{{ (editingId ? 'decks.editTitle' : 'decks.createTitle') | translate }}</h2>
   <form (ngSubmit)="save()" class="stack">
     <mat-form-field
-      ><mat-label>Deck name</mat-label
+      ><mat-label>{{ 'decks.name' | translate }}</mat-label
       ><input matInput name="deckName" [(ngModel)]="deckName" maxlength="80" required
     /></mat-form-field>
     <mat-form-field
-      ><mat-label>Characters, one per line</mat-label
+      ><mat-label>{{ 'decks.characters' | translate }}</mat-label
       ><textarea
         matInput
         name="characters"
@@ -38,24 +41,31 @@
         maxlength="150000"
         required
       ></textarea
-      ><mat-hint>Blank lines are ignored.</mat-hint></mat-form-field
+      ><mat-hint>{{ 'decks.blankLines' | translate }}</mat-hint></mat-form-field
     >
     <div class="actions">
-      <button mat-flat-button type="submit">Save deck</button
-      ><button mat-button type="button" (click)="clear()">Clear editor</button>
+      <button mat-flat-button type="submit">{{ 'decks.save' | translate }}</button><button
+        mat-button
+        type="button"
+        (click)="clear()"
+      >
+        {{ 'decks.clear' | translate }}
+      </button>
     </div>
   </form>
 </section>
 <section class="panel">
-  <h2>Share a deck</h2>
-  <p>Import a JSON file or paste an exported deck. Imported decks become editable custom copies.</p>
-  <label for="deck-file">Import deck JSON file (up to 1 MB)</label>
+  <h2>{{ 'decks.share' | translate }}</h2>
+  <p>{{ 'decks.shareText' | translate }}</p>
+  <label for="deck-file">{{ 'decks.file' | translate }}</label>
   <input id="deck-file" type="file" accept=".json,application/json" (change)="importFile($event)" />
   <mat-form-field class="full-width"
-    ><mat-label>Deck JSON</mat-label
+    ><mat-label>{{ 'decks.json' | translate }}</mat-label
     ><textarea matInput [(ngModel)]="json" rows="6" maxlength="1000000"></textarea>
   </mat-form-field>
-  <button mat-stroked-button [disabled]="!json.trim()" (click)="import()">Import JSON</button>
+  <button mat-stroked-button [disabled]="!json.trim()" (click)="import()">
+    {{ 'decks.import' | translate }}
+  </button>
 </section>
 @if (error()) {
   <p class="error" role="alert">{{ error() }}</p>

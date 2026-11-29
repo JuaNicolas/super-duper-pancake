@@ -1,12 +1,13 @@
-import { Component, inject } from '@angular/core';
-import { GameService } from '../../core/services/game.service';
+import { Component, input } from '@angular/core';
+import { TeamScore } from '../../core/models/game.models';
+import { TranslatePipe } from '../translate.pipe';
 
 @Component({
-  imports: [],
+  imports: [TranslatePipe],
   selector: 'app-scoreboard',
   styleUrl: './scoreboard.scss',
   templateUrl: './scoreboard.html',
 })
 export class Scoreboard {
-  readonly game = inject(GameService);
+  readonly scores = input.required<readonly TeamScore[]>();
 }

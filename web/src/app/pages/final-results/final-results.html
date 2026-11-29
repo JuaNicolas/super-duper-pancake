@@ -1,12 +1,13 @@
 <section class="hero">
-  <p class="eyebrow">That's a wrap · 150 points awarded</p>
+  <p class="eyebrow">{{ 'results.eyebrow' | translate: { count: totalPoints() } }}</p>
   <h1>{{ winner() }}</h1>
-  <p class="lead">
-    Three rounds, one unforgettable game night. Give both teams a round of applause.
-  </p>
+  <p class="lead">{{ 'results.lead' | translate }}</p>
 </section>
-<section class="panel"><app-scoreboard /></section>
+<section class="panel"><app-scoreboard [scores]="game.scores()" /></section>
 <div class="actions">
-  <button mat-flat-button (click)="again()">Play again</button
-  ><a mat-stroked-button routerLink="/">Back to home</a>
+  <button mat-flat-button (click)="again()">{{ 'results.again' | translate }}</button><a
+    mat-stroked-button
+    routerLink="/"
+    >{{ 'common.backHome' | translate }}</a
+  >
 </div>

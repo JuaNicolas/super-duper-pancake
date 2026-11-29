@@ -6,32 +6,39 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { GameService } from '../../core/services/game.service';
 import { Player, Team } from '../../core/models/game.models';
+import { translatedMessage, TranslationService } from '../../core/i18n/translation.service';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 @Component({
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, TranslatePipe],
   selector: 'app-team-setup',
   styleUrl: './team-setup.scss',
   templateUrl: './team-setup.html',
 })
 export class TeamSetup {
+  private readonly translation = inject(TranslationService);
+  private readonly failure = translatedMessage();
   private readonly game = inject(GameService);
   private readonly router = inject(Router);
   readonly players = signal<Player[]>([]);
   readonly teams = signal<Team[]>([]);
-  readonly error = signal('');
+  readonly error = this.failure.text;
   playerName = '';
-  teamNames = ['Team Sunrise', 'Team Moonlight'];
+  teamNames = [
+    this.translation.translate('teams.sunrise'),
+    this.translation.translate('teams.moonlight'),
+  ];
 
   addPlayer(): void {
     const name = this.playerName.trim();
     if (!name || name.length > 60) {
-      this.error.set('Enter a player name between 1 and 60 characters.');
+      this.failure.set('errors.playerName');
       return;
     }
     this.players.update((players) => [...players, { id: crypto.randomUUID(), name }]);
     this.playerName = '';
     this.teams.set([]);
-    this.error.set('');
+    this.failure.clear();
   }
 
   removePlayer(id: string): void {
@@ -43,7 +50,7 @@ export class TeamSetup {
     this.teams.set(
       this.teamNames.map((name, index) => ({
         id: `team-${index + 1}`,
-        name: name.trim() || `Team ${index + 1}`,
+        name: name.trim() || this.translation.translate('teams.defaultName', { number: index + 1 }),
         players: this.players().filter((_, playerIndex) => playerIndex % 2 === index),
       })),
     );
@@ -66,20 +73,22 @@ export class TeamSetup {
   continue(): void {
     const teams = this.teams().map((team, index) => ({
       ...team,
-      name: this.teamNames[index].trim() || `Team ${index + 1}`,
+      name:
+        this.teamNames[index].trim() ||
+        this.translation.translate('teams.defaultName', { number: index + 1 }),
     }));
     if (teams.length !== 2 || teams.some((team) => team.players.length < 2)) {
-      this.error.set('Add at least four players, with at least two on each team.');
+      this.failure.set('errors.minimumPlayers');
       return;
     }
     if (Math.abs(teams[0].players.length - teams[1].players.length) > 1) {
-      this.error.set('Balance the teams so their sizes differ by no more than one.');
+      this.failure.set('errors.balance');
       return;
     }
     if (
       this.game.state()?.phase !== 'setup' &&
       this.game.state() &&
-      !window.confirm('Replace the saved game with these teams?')
+      !window.confirm(this.translation.translate('teams.replace'))
     )
       return;
     try {
@@ -89,7 +98,7 @@ export class TeamSetup {
       this.game.setupTeams(teams);
       void this.router.navigate(['/deck-selection']);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Could not create teams.');
+      this.failure.fromError(error, 'errors.createTeams');
     }
   }
 }

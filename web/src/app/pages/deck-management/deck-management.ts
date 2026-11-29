@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,18 +7,36 @@ import { RouterLink } from '@angular/router';
 import { DeckService } from '../../core/services/deck.service';
 import { GameService } from '../../core/services/game.service';
 import { Deck } from '../../core/models/game.models';
+import { GAME_CARD_COUNT } from '../../core/game-rules';
+import {
+  translatedMessage,
+  TranslationKey,
+  TranslationService,
+} from '../../core/i18n/translation.service';
+import { TranslatePipe } from '../../shared/translate.pipe';
 
 @Component({
-  imports: [FormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    TranslatePipe,
+  ],
   selector: 'app-deck-management',
   styleUrl: './deck-management.scss',
   templateUrl: './deck-management.html',
 })
 export class DeckManagement {
+  private readonly translation = inject(TranslationService);
+  private readonly feedback = translatedMessage();
+  private readonly failure = translatedMessage();
   readonly decks = inject(DeckService);
   readonly game = inject(GameService);
-  readonly message = signal('');
-  readonly error = signal('');
+  readonly message = this.feedback.text;
+  readonly error = this.failure.text;
+  readonly cardCount = GAME_CARD_COUNT;
   editingId: string | null = null;
   deckName = '';
   characters = '';
@@ -26,9 +44,13 @@ export class DeckManagement {
 
   edit(deck: Deck): void {
     this.editingId = deck.builtIn ? null : deck.id;
-    this.deckName = deck.builtIn ? `${deck.name} copy` : deck.name;
+    this.deckName = deck.builtIn
+      ? this.translation.translate('decks.copyName', {
+          name: this.translation.translate('decks.starterName'),
+        })
+      : deck.name;
     this.characters = deck.cards.map((card) => card.name).join('\n');
-    this.message.set('Deck loaded into the editor.');
+    this.feedback.set('decks.loaded');
   }
 
   clear(): void {
@@ -49,17 +71,17 @@ export class DeckManagement {
           .map((name) => ({ id: crypto.randomUUID(), name })),
       });
       this.clear();
-    }, 'Deck saved.');
+    }, 'decks.saved');
   }
 
   delete(deck: Deck): void {
-    if (window.confirm(`Delete "${deck.name}"? Your active game will not be changed.`)) {
-      this.perform(() => this.decks.delete(deck.id), 'Deck deleted.');
+    if (window.confirm(this.translation.translate('decks.deleteConfirm', { name: deck.name }))) {
+      this.perform(() => this.decks.delete(deck.id), 'decks.deleted');
     }
   }
 
   import(): void {
-    this.perform(() => this.decks.importJson(this.json), 'Deck imported.');
+    this.perform(() => this.decks.importJson(this.json), 'decks.imported');
   }
 
   async importFile(event: Event): Promise<void> {
@@ -67,7 +89,7 @@ export class DeckManagement {
     const file = input.files?.[0];
     if (!file) return;
     if (file.size > 1_000_000) {
-      this.error.set('JSON files must be smaller than 1 MB.');
+      this.failure.set('errors.fileSize');
       input.value = '';
       return;
     }
@@ -75,7 +97,7 @@ export class DeckManagement {
       this.json = await file.text();
       this.import();
     } catch {
-      this.error.set('Could not read the file.');
+      this.failure.set('errors.fileRead');
     }
     input.value = '';
   }
@@ -89,17 +111,17 @@ export class DeckManagement {
       link.download = 'party-cards-deck.json';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
-    }, 'Deck exported. JSON is also available below.');
+    }, 'decks.exported');
   }
 
-  private perform(action: () => void, success: string): void {
-    this.error.set('');
-    this.message.set('');
+  private perform(action: () => void, success: TranslationKey): void {
+    this.failure.clear();
+    this.feedback.clear();
     try {
       action();
-      this.message.set(success);
+      this.feedback.set(success);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Deck operation failed.');
+      this.failure.fromError(error, 'errors.deckOperation');
     }
   }
 }

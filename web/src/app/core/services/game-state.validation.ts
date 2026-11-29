@@ -1,7 +1,6 @@
 import { GameState, Turn } from '../models/game.models';
+import { GAME_CARD_COUNT, isRound, ROUNDS, ROUND_RULES, TURN_DURATION_MS } from '../game-rules';
 import { record, text, unique, validCards, validTeams } from './validation';
-
-export const TURN_DURATION_MS = 60_000;
 
 export function validGameState(value: unknown): value is GameState {
   if (
@@ -28,7 +27,7 @@ export function validGameState(value: unknown): value is GameState {
     !['setup', 'deck-selection', 'playing', 'round-summary', 'finished'].includes(
       value['phase'] as string,
     ) ||
-    ![1, 2, 3].includes(value['round'] as number) ||
+    !isRound(value['round']) ||
     !Array.isArray(value['deck']) ||
     !Array.isArray(value['teams']) ||
     !Array.isArray(value['remainingCardIds']) ||
@@ -65,7 +64,7 @@ export function validGameState(value: unknown): value is GameState {
   }
   if (
     !validTeams(state.teams) ||
-    !validCards(state.deck, 50, 50) ||
+    !validCards(state.deck, GAME_CARD_COUNT, GAME_CARD_COUNT) ||
     ![0, 1].includes(state.activeTeamIndex) ||
     state.playerIndices.length !== 2 ||
     !state.playerIndices.every(
@@ -79,7 +78,7 @@ export function validGameState(value: unknown): value is GameState {
 
   const deckIds = new Set(state.deck.map((card) => card.id));
   if (state.lastDisplayedCardId != null && !deckIds.has(state.lastDisplayedCardId)) return false;
-  const scored = [new Set<string>(), new Set<string>(), new Set<string>()];
+  const scored = ROUNDS.map(() => new Set<string>());
   const rotations = [0, 0];
   const turnIds = new Set<string>();
   let previousRound = 1;
@@ -104,7 +103,7 @@ export function validGameState(value: unknown): value is GameState {
       ) ||
       !text(raw['id']) ||
       turnIds.has(raw['id']) ||
-      ![1, 2, 3].includes(raw['round'] as number) ||
+      !isRound(raw['round']) ||
       typeof raw['startedAt'] !== 'number' ||
       !Number.isSafeInteger(raw['startedAt']) ||
       raw['startedAt'] < previousEnd ||
@@ -113,12 +112,12 @@ export function validGameState(value: unknown): value is GameState {
       raw['endsAt'] !== raw['startedAt'] + TURN_DURATION_MS ||
       !Array.isArray(raw['correctCardIds']) ||
       !Array.isArray(raw['passedCardIds']) ||
-      raw['correctCardIds'].length > 50 ||
+      raw['correctCardIds'].length > GAME_CARD_COUNT ||
       raw['passedCardIds'].length > 10_000 ||
       !raw['correctCardIds'].every((id) => typeof id === 'string' && deckIds.has(id)) ||
       !raw['passedCardIds'].every((id) => typeof id === 'string' && deckIds.has(id)) ||
       !unique(raw['correctCardIds']) ||
-      (raw['round'] === 1 && raw['passedCardIds'].length > 0)
+      (!ROUND_RULES[raw['round']].canPass && raw['passedCardIds'].length > 0)
     )
       return false;
     const turn = raw as unknown as Turn;
@@ -129,7 +128,7 @@ export function validGameState(value: unknown): value is GameState {
       turn.round < previousRound ||
       turn.round > previousRound + 1 ||
       turn.round > state.round ||
-      (turn.round > previousRound && scored[previousRound - 1].size !== 50)
+      (turn.round > previousRound && scored[previousRound - 1].size !== GAME_CARD_COUNT)
     )
       return false;
     if (
@@ -143,7 +142,7 @@ export function validGameState(value: unknown): value is GameState {
       return false;
     const roundScores = scored[turn.round - 1];
     if (
-      roundScores.size === 50 ||
+      roundScores.size === GAME_CARD_COUNT ||
       turn.correctCardIds.some((id) => roundScores.has(id)) ||
       turn.passedCardIds.some((id) => roundScores.has(id))
     )
@@ -172,11 +171,11 @@ export function validGameState(value: unknown): value is GameState {
   if (state.turn !== null && !checkTurn(state.turn, true, state.activeTeamIndex)) return false;
   if (state.turn && state.turn.round !== state.round) return false;
   for (let round = 1; round < state.round; round++) {
-    if (scored[round - 1].size !== 50) return false;
+    if (scored[round - 1].size !== GAME_CARD_COUNT) return false;
   }
   if (
     state.remainingCardIds.some((id) => !deckIds.has(id) || scored[state.round - 1].has(id)) ||
-    state.remainingCardIds.length + scored[state.round - 1].size !== 50
+    state.remainingCardIds.length + scored[state.round - 1].size !== GAME_CARD_COUNT
   )
     return false;
   if (state.phase === 'playing') {
@@ -191,6 +190,8 @@ export function validGameState(value: unknown): value is GameState {
     state.turn === null &&
     state.currentCardId === null &&
     state.remainingCardIds.length === 0 &&
-    (state.phase === 'round-summary' ? state.round < 3 : state.round === 3)
+    (state.phase === 'round-summary'
+      ? ROUND_RULES[state.round].nextRound !== null
+      : ROUND_RULES[state.round].nextRound === null)
   );
 }
