@@ -115,13 +115,80 @@ describe('GameService', () => {
     expect(game.activeTeam()!.id).toBe('b');
     expect(game.activePlayer()!.id).toBe('b1');
     game.startTurn();
-    expect(game.currentCard()!.id).toBe(unsolved);
+    expect(game.state()!.remainingCardIds).toContain(unsolved);
+    expect(game.currentCard()!.id).toBe(game.state()!.remainingCardIds[0]);
     game.endTurn();
     expect(game.activePlayer()!.id).toBe('a2');
     game.startTurn();
     game.endTurn();
     expect(game.activePlayer()!.id).toBe('b2');
     expect(game.scores().map((score) => score.total)).toEqual([1, 0]);
+  });
+
+  describe.each([1, 2, 3])('turn shuffling in round %i', (round) => {
+    it.each([50, 40, 9, 3, 2])(
+      'shuffles only the %i remaining cards at every turn start',
+      (remainingCount) => {
+        ready();
+        for (let index = 1; index < round; index++) {
+          finishRound();
+          game.nextRound();
+        }
+        const fixedDeck = game.state()!.deck;
+        expect(game.state()!.remainingCardIds).toHaveLength(50);
+        vi.spyOn(Math, 'random').mockReturnValue(0);
+        game.startTurn();
+        const solved: string[] = [];
+        for (let index = 0; index < 50 - remainingCount; index++) {
+          solved.push(game.currentCard()!.id);
+          game.correct();
+        }
+        game.endTurn();
+        const scores = game.scores();
+        for (let index = 0; index < 3; index++) {
+          const before = [...game.state()!.remainingCardIds];
+          expect(before).toHaveLength(remainingCount);
+          game.startTurn();
+          const after = game.state()!.remainingCardIds;
+          expect(after).toHaveLength(remainingCount);
+          expect(after).not.toEqual(before);
+          expect([...after].sort()).toEqual([...before].sort());
+          expect(after.some((id) => solved.includes(id))).toBe(false);
+          expect(game.currentCard()!.id).toBe(after[0]);
+          expect(game.state()!.deck).toBe(fixedDeck);
+          expect(game.scores()).toEqual(scores);
+          expect(storage.read<GameState>(GAME_STORAGE_KEY)).toEqual(game.state());
+          game.endTurn();
+        }
+        game.startTurn();
+        for (let index = 0; index < remainingCount; index++) game.correct();
+        expect(game.state()!.phase).toBe(round === 3 ? 'finished' : 'round-summary');
+        expect(game.state()!.remainingCardIds).toEqual([]);
+        expect(game.state()!.turns.at(-1)!.correctCardIds).toHaveLength(remainingCount);
+      },
+    );
+  });
+
+  it('changes two-card order even when Fisher-Yates returns the original order', () => {
+    ready();
+    game.startTurn();
+    for (let index = 0; index < 48; index++) game.correct();
+    game.endTurn();
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    const before = [...game.state()!.remainingCardIds];
+    game.startTurn();
+    expect(game.state()!.remainingCardIds).toEqual([...before].reverse());
+    game.endTurn();
+    game.startTurn();
+    expect(game.state()!.remainingCardIds).toEqual(before);
+    game.correct();
+    game.endTurn();
+    const only = game.state()!.remainingCardIds[0];
+    game.startTurn();
+    expect(game.state()!.remainingCardIds).toEqual([only]);
+    expect(game.currentCard()!.id).toBe(only);
+    game.correct();
+    expect(game.state()!.phase).toBe('round-summary');
   });
 
   it('uses exactly the same 50 cards for all rounds and scores once per round', () => {
@@ -186,10 +253,14 @@ describe('GameService', () => {
     const sound = vi.spyOn(TestBed.inject(TurnSoundService), 'play');
     ready();
     game.startTurn();
+    const order = [...game.state()!.remainingCardIds];
+    const currentCardId = game.currentCard()!.id;
     const deadline = game.state()!.turn!.endsAt;
     vi.setSystemTime(Date.now() + 20_000);
     game.startTurn();
     expect(game.state()!.turn!.endsAt).toBe(deadline);
+    expect(game.state()!.remainingCardIds).toEqual(order);
+    expect(game.currentCard()!.id).toBe(currentCardId);
     vi.setSystemTime(deadline);
     game.correct();
     expect(game.state()!.turn).toBeNull();
@@ -252,10 +323,14 @@ describe('GameService', () => {
     game.startTurn();
     game.correct();
     const deadline = game.state()!.turn!.endsAt;
+    const order = [...game.state()!.remainingCardIds];
+    const currentCardId = game.currentCard()!.id;
     vi.advanceTimersByTime(25_000);
     game = reload();
     expect(timer.remaining()).toBe(35);
     expect(game.state()!.turn!.endsAt).toBe(deadline);
+    expect(game.state()!.remainingCardIds).toEqual(order);
+    expect(game.currentCard()!.id).toBe(currentCardId);
     expect(game.scores()[0].total).toBe(1);
     vi.advanceTimersByTime(35_000);
     expect(game.state()!.turn).toBeNull();
