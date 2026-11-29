@@ -68,6 +68,9 @@ Add at least four players, create balanced teams, and choose a deck with at
 least 50 characters. Exactly 50 cards are selected and reused in all three
 rounds. Teams alternate turns and rotate clue givers. Each correct answer
 awards one point. Unsolved cards return; passing is disabled in round one.
+Before every turn, a confirmation screen shows the round, team, and clue giver.
+Pass the device to that player; cards stay hidden and the timer stays stopped
+until they press Start Turn. The screen returns after each turn ends.
 At the start of every turn in all three rounds, only the remaining cards are
 shuffled using Fisher-Yates. Their order changes whenever at least two cards
 remain; guessed cards stay out until the next round. With two cards, changing

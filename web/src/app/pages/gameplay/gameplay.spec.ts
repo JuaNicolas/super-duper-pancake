@@ -89,7 +89,7 @@ describe('Gameplay controls', () => {
     fixture.detectChanges();
     const start = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Start 60-second turn'));
+    ).find((button) => button.textContent?.includes('Start Turn'));
     expect(start).toBeDefined();
     start!.click();
     expect(enable).toHaveBeenCalledOnce();
@@ -208,7 +208,6 @@ describe('Gameplay controls', () => {
     expect(game.correct).not.toHaveBeenCalled();
     expect(game.pass).not.toHaveBeenCalled();
   });
-
   it('ignores a swipe if the timer stops or the card or turn changes', () => {
     const fixture = TestBed.createComponent(Gameplay);
     fixture.detectChanges();
@@ -224,5 +223,123 @@ describe('Gameplay controls', () => {
     state.update((value) => ({ ...value, turn: { ...value.turn!, id: 'another-turn' } }));
     touch(card, 'touchend', 200, 100);
     expect(game.correct).not.toHaveBeenCalled();
+    expect(game.pass).not.toHaveBeenCalled();
+  });
+});
+
+describe('Pre-turn confirmation', () => {
+  let game: GameService;
+  let timer: TimerService;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [Gameplay],
+      providers: [provideRouter([])],
+    });
+    vi.spyOn(TestBed.inject(TurnSoundService), 'enable').mockImplementation(() => {});
+    vi.spyOn(TestBed.inject(TurnSoundService), 'play').mockImplementation(() => {});
+    game = TestBed.inject(GameService);
+    timer = TestBed.inject(TimerService);
+    game.newGame();
+    game.setupTeams(
+      ['A', 'B'].map((team) => ({
+        id: team,
+        name: `Team ${team}`,
+        players: [1, 2].map((player) => ({
+          id: `${team}${player}`,
+          name: `Player ${team}${player}`,
+        })),
+      })),
+    );
+    game.startGame({
+      id: 'test-deck',
+      name: 'Test deck',
+      cards: Array.from({ length: 50 }, (_, index) => ({
+        id: `card-${index}`,
+        name: `Secret character ${index}`,
+      })),
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it.each([1, 2, 3])(
+    'hides cards and waits for confirmation before each turn in round %i',
+    (round) => {
+      for (let index = 1; index < round; index++) {
+        game.startTurn();
+        for (let card = 0; card < 50; card++) game.correct();
+        game.nextRound();
+      }
+      const startTimer = vi.spyOn(timer, 'start');
+      const fixture = TestBed.createComponent(Gameplay);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const handoff = element.querySelector('.pre-turn')!;
+      expect(handoff.textContent).toContain(`Round ${round} of 3`);
+      expect(handoff.textContent).toContain(game.activeTeam()!.name);
+      expect(handoff.textContent).toContain(game.activePlayer()!.name);
+      expect(handoff.textContent).toContain('Pass the device to the clue giver');
+      expect(element.textContent).not.toContain('Secret character');
+      expect(element.querySelector('[role="timer"]')).toBeNull();
+      expect(document.activeElement).toBe(element.querySelector('#handoff-title'));
+
+      vi.advanceTimersByTime(90_000);
+      expect(startTimer).not.toHaveBeenCalled();
+      expect(timer.running()).toBe(false);
+      expect(game.state()!.turn).toBeNull();
+      expect(game.currentCard()).toBeNull();
+
+      const start = element.querySelector('.start-turn') as HTMLButtonElement;
+      expect(start.textContent?.trim()).toBe('Start Turn');
+      expect(start.getAttribute('aria-describedby')).toBe('handoff-clock');
+      start.click();
+      fixture.detectChanges();
+      expect(startTimer).toHaveBeenCalledOnce();
+      expect(timer.running()).toBe(true);
+      expect(timer.remaining()).toBe(60);
+      expect(element.querySelector('.pre-turn')).toBeNull();
+      expect(element.querySelector('.character')!.textContent).toContain(game.currentCard()!.name);
+      expect(document.activeElement).toBe(element.querySelector('.character'));
+
+      vi.advanceTimersByTime(1_000);
+      expect(timer.remaining()).toBe(59);
+      game.endTurn();
+      fixture.detectChanges();
+      expect(element.querySelector('.pre-turn')!.textContent).toContain(game.activeTeam()!.name);
+      expect(element.querySelector('.pre-turn')!.textContent).toContain(game.activePlayer()!.name);
+      expect(element.querySelector('.character')).toBeNull();
+      expect(document.activeElement).toBe(element.querySelector('#handoff-title'));
+      vi.advanceTimersByTime(90_000);
+      expect(startTimer).toHaveBeenCalledOnce();
+      expect(timer.running()).toBe(false);
+      expect(game.state()!.turn).toBeNull();
+
+      (element.querySelector('.start-turn') as HTMLButtonElement).click();
+      expect(startTimer).toHaveBeenCalledTimes(2);
+      expect(timer.remaining()).toBe(60);
+    },
+  );
+
+  it('returns to confirmation after timeout without starting the next turn', () => {
+    const fixture = TestBed.createComponent(Gameplay);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    (element.querySelector('.start-turn') as HTMLButtonElement).click();
+    vi.advanceTimersByTime(60_000);
+    fixture.detectChanges();
+    expect(element.querySelector('.pre-turn')!.textContent).toContain('Player B1');
+    expect(element.textContent).not.toContain('Secret character');
+    expect(timer.running()).toBe(false);
+    expect(game.state()!.turn).toBeNull();
+    expect(document.activeElement).toBe(element.querySelector('#handoff-title'));
   });
 });

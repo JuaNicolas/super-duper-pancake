@@ -155,7 +155,51 @@
   font-weight: 600;
 }
 
+.pre-turn {
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+.handoff-card {
+  height: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.handoff-card h1 {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  line-height: 1.2;
+}
+
+.handoff-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.handoff-players dt {
+  color: #625c73;
+  margin-bottom: 0.5rem;
+}
+
+.handoff-players dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.start-turn {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.25rem;
+}
+
 @media (max-width: 520px) {
+  .handoff-players {
+    grid-template-columns: 1fr;
+  }
+
   .swipe-card {
     min-height: clamp(240px, 38dvh, 360px);
     padding: 1.25rem;
