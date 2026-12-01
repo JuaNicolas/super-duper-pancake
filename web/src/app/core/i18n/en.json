@@ -65,7 +65,7 @@
   "teams.balance": "Create / auto-balance teams",
   "teams.players": "{{count}} players",
   "teams.move": "Switch team",
-  "teams.moveLabel": "Move {{name}} to other team",
+  "teams.moveLabel": "Switch team: Move {{name}} to other team",
   "teams.choose": "Choose a deck",
   "teams.replace": "Replace the saved game with these teams?",
   "selection.step": "Step 2 of 2",

@@ -1,33 +1,20 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  effect,
-  inject,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { TranslatePipe } from '../../../shared/translate.pipe';
+import { Component, DestroyRef, inject, output, signal } from '@angular/core';
+import { CountdownScreen } from '../countdown-screen/countdown-screen';
 
 @Component({
-  imports: [CdkTrapFocus, TranslatePipe],
+  imports: [CountdownScreen],
   selector: 'app-turn-countdown',
-  templateUrl: './turn-countdown.html',
-  styleUrl: './turn-countdown.scss',
+  template: '<app-countdown-screen [step]="step()" />',
 })
 export class TurnCountdown {
   readonly step = signal<number | 'go'>(3);
   readonly completed = output<void>();
-  private readonly value = viewChild<ElementRef<HTMLElement>>('countdownValue');
   private timeout: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       if (this.timeout !== null) clearTimeout(this.timeout);
     });
-    effect(() => this.value()?.nativeElement.focus());
     this.advance();
   }
 

@@ -1,17 +1,7 @@
 <h1>{{ 'settings.title' | translate }}</h1>
 <p class="lead">{{ 'settings.description' | translate }}</p>
 <section class="panel">
-  <mat-form-field>
-    <mat-label>{{ 'settings.language' | translate }}</mat-label>
-    <mat-select
-      [value]="translation.language()"
-      (selectionChange)="translation.setLanguage($event.value)"
-    >
-      @for (language of translation.languages; track language.code) {
-        <mat-option [value]="language.code">{{ language.label | translate }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
+  <app-language-selector />
   <p>{{ 'settings.persistence' | translate }}</p>
 </section>
 <a mat-stroked-button routerLink="/">{{ 'common.backHome' | translate }}</a>

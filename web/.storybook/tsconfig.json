@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": [
+    "./**/*.ts",
+    "../src/**/*.ts",
+    "../vitest.config.mts",
+    "../playwright.storybook.config.ts",
+    "../component-tests/**/*.ts"
+  ],
+  "exclude": ["../src/**/*.spec.ts"],
+  "references": []
+}

@@ -65,7 +65,7 @@
   "teams.balance": "Crear / equilibrar equipos",
   "teams.players": "Jugadores: {{count}}",
   "teams.move": "Cambiar de equipo",
-  "teams.moveLabel": "Mover a {{name}} al otro equipo",
+  "teams.moveLabel": "Cambiar de equipo: Mover a {{name}} al otro equipo",
   "teams.choose": "Elegir un mazo",
   "teams.replace": "¿Reemplazar la partida guardada con estos equipos?",
   "selection.step": "Paso 2 de 2",

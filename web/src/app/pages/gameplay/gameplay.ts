@@ -1,8 +1,6 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { GameService } from '../../core/services/game.service';
 import { TimerService } from '../../core/services/timer.service';
 import { TurnSoundService } from '../../core/services/turn-sound.service';
@@ -12,14 +10,18 @@ import { GAME_CARD_COUNT, ROUNDS, ROUND_RULES, TURN_DURATION_SECONDS } from '../
 import { TurnCountdown } from './turn-countdown/turn-countdown';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { TranslatePipe } from '../../shared/translate.pipe';
+import { TurnTimer } from './turn-timer/turn-timer';
+import { GameCard } from './game-card/game-card';
+import { TurnConfirmation } from './turn-confirmation/turn-confirmation';
 
 @Component({
   imports: [
     RouterLink,
     TurnCountdown,
     MatButtonModule,
-    MatCardModule,
-    MatProgressBarModule,
+    TurnTimer,
+    GameCard,
+    TurnConfirmation,
     Scoreboard,
     TranslatePipe,
   ],
@@ -33,8 +35,6 @@ export class Gameplay {
   readonly timer = inject(TimerService);
   readonly turnSound = inject(TurnSoundService);
   private readonly router = inject(Router);
-  private readonly handoffHeading = viewChild<ElementRef<HTMLElement>>('handoffHeading');
-  private readonly cardHeading = viewChild<ElementRef<HTMLElement>>('cardHeading');
   readonly preparing = signal(false);
   readonly cardCount = GAME_CARD_COUNT;
   readonly roundCount = ROUNDS.length;
@@ -65,10 +65,6 @@ export class Gameplay {
         this.preparing.set(false);
         void this.router.navigate([gamePath(phase)]);
       }
-    });
-    effect(() => {
-      const heading = this.handoffHeading() ?? this.cardHeading();
-      heading?.nativeElement.focus();
     });
   }
 

@@ -44,7 +44,9 @@ test('requires a player name and enough players', async ({ teams, page }) => {
 
 test('rejects a team with fewer than two players', async ({ teams, page }) => {
   await teams.createTeams();
-  await page.getByRole('button', { name: 'Move Alex to other team', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Switch team: Move Alex to other team', exact: true })
+    .click();
   await teams.chooseDeck.click();
   await expect(page.getByRole('alert')).toHaveText(
     'Add at least four players, with at least two on each team.',

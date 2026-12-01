@@ -38,6 +38,12 @@ From `web`, run `npm run e2e:install`, `npm run e2e:typecheck`, then `npm run e2
 See the [E2E guide](web/e2e/README.md) for architecture, HTML reports, failure traces,
 feature coverage, and the included GitHub Actions workflow.
 
+Storybook is the standalone component catalog. From `web`, run `npm run storybook`
+to develop components, `npm run storybook:test` for browser interactions and strict
+accessibility checks, and `npm run storybook:build` for the static library.
+See the [component testing guide](docs/component-testing.md) for supported states,
+new-story conventions, visual regression preparation, and CI integration.
+
 `test:coverage` generates HTML and JSON summaries in `web/coverage/party-cards`
 and excludes test-only builders. These metrics cover represented test sources,
 not every untested route. See the [test-suite review](docs/testing-review.md)
