@@ -21,7 +21,7 @@ Browser binaries must be installed again after Playwright upgrades. On Linux,
 ```sh
 npm run e2e -- --project=chromium
 npm run e2e -- e2e/tests/decks.spec.ts
-npm run e2e -- --grep "timer"
+npm run e2e -- --grep "refresh|preparation|expired"
 npm run e2e -- --workers=2
 npm run e2e:headed -- --project=firefox
 npm run e2e:ui
@@ -55,10 +55,10 @@ cards in each previous round, alternating teams, valid player rotation and
 timestamps. Keep these fixtures aligned with the versioned persistence contract.
 Do not weaken application validation to make a fixture load.
 
-The game fixture installs Playwright's clock before navigation. The clock runs
-normally so Angular can render. The detailed countdown test pauses time after
-navigation and uses `clock.runFor` to execute each nested 3, 2, 1, GO callback
-and Angular's rendering callbacks. [utils/clock.ts](utils/clock.ts) fixes
+The game fixture installs Playwright's clock before navigation. It runs normally
+so Angular can render; the game page object uses `clock.runFor` to execute the
+nested countdown callbacks without waiting in wall time.
+[utils/clock.ts](utils/clock.ts) fixes
 `Date.now` at exact deadline boundaries while allowing timer polling and
 rendering to continue, including across reloads. These advances represent
 application time, not arbitrary sleep-based synchronization. Use web-first
@@ -71,18 +71,24 @@ existing experience rather than adding test-only UI.
 
 ## Coverage
 
-| Feature    | Journeys                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Home       | Load, rules navigation, team setup navigation                                                                                   |
-| Teams      | Add players, named balanced teams, required player name, minimum sizes, deck selection and game start                           |
-| Decks      | Built-in listing, create/edit/delete with reload, file import, pasted import, invalid JSON, downloaded export content           |
-| Gameplay   | Handoff confirmation, hidden cards during countdown, reveal, correct guess, pass restrictions, timer expiry and player rotation |
-| Rounds     | Completion summary, next round, same deck restored, describe/one-word/mime rules and passing                                    |
-| Completion | Full UI-driven three-round game, both possible winners, tie, final score breakdown, reload and play again                       |
-| Language   | English to Spanish through Settings, translated page/title, persisted selection after reload                                    |
-| Resilience | Refresh active turn, recover card/order/history/deadline, resume from home, reject inconsistent saved state                     |
+The suite contains **11 journeys**, each executed on Chromium, Firefox and WebKit
+(33 executions). See the [testing pyramid](../../docs/testing-pyramid.md) for the
+audit, the removed duplication and the lower-level owners of UI/rule variants.
 
-Focused scenarios seed legal state to reach later rounds efficiently. The full
+| Spec                 | Browser contract                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home                 | Application shell, title and real lazy-route navigation to rules                                                                                                                                        |
+| Completion           | Named team setup, deck selection, handoff/reveal, all 150 guesses, both summary transitions, final scoreboard, reload and Play again                                                                    |
+| Decks                | Custom create/edit/reload/select/delete lifecycle without losing the game's independent deck snapshot; real file upload and downloaded JSON bytes                                                       |
+| Internationalization | Settings navigation, English-to-Spanish selection, translated title and preference persistence after reload                                                                                             |
+| Resilience           | Active-turn card/order/score/deadline recovery, timeout alert/dismissal, home resume, reload during preparation, cancelled/confirmed replacement, expired saved turn and inconsistent-storage rejection |
+
+Name validation, minimum team sizes, built-in protection, pasted-JSON errors,
+winner/tie variants, per-round pass controls and exact countdown timing are
+covered by unit/component tests instead of separate E2E scripts. Browser
+storage, downloads and native confirmations remain E2E responsibilities.
+
+Focused scenarios seed legal state to reach recovery conditions efficiently. The full
 game test performs setup and all 150 correct guesses through the UI without
 seeding. Randomized card order is intentional: tests assert deck membership and
 state invariants rather than assuming a shuffle result.
@@ -104,20 +110,24 @@ reports or upload traces to public services: they can contain entered game data.
 
 ## CI integration
 
-The [GitHub Actions workflow](../../.github/workflows/e2e.yml) runs a Linux matrix
-with one job per browser, uses the lockfile with `npm ci`, installs the matching
-browser and OS dependencies, type-checks tests and uploads separate reports and
-failure diagnostics for 14 days even on failure.
+The [CI workflow](../../.github/workflows/ci.yml) runs a Linux matrix with one job
+per browser, uses the lockfile with `npm ci`, installs the matching browser and OS
+dependencies, and uploads separate reports/failure diagnostics for 14 days.
+Test types are checked in the quality job. CI downloads the production build
+artifact and sets `E2E_USE_BUILD=true`; Playwright serves it with `serve:dist`
+instead of rebuilding or using the development server. To reproduce, run
+`npm run build:ci`, set `E2E_USE_BUILD=true` in your shell, then `npm run e2e:ci`.
+Production mode never reuses an existing server.
 
 Recommended repository settings:
 
-- Require all three browser jobs before merging; adjust the `main` push filter
-  if the default branch has a different name.
+- Require aggregate **CI gate** before merging; it includes all three browsers
+  on PR/main/full runs. See the [CI/CD guide](../../docs/ci-cd.md).
 - Treat flaky/retried tests as issues to investigate, not reasons to increase
   retries or insert sleeps. Start with the uploaded trace and HTML report.
 - Cache npm dependencies, not browser binaries or `node_modules`. The workflow
   installs browser versions matching the locked Playwright package.
 - If runtime grows, add Playwright sharding with blob report merging rather than
   introducing dependencies between tests.
-- Keep unit tests and the production build as separate required checks; browser
-  tests against the development server do not replace either.
+- Keep unit tests and the production build as separate jobs. Local development
+  server tests do not replace production-artifact validation.

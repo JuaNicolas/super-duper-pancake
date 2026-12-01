@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.angular
+storybook-static
+playwright-report
+test-results
+storybook-test-results
+storybook-report
+reports
+.lighthouseci
+package-lock.json

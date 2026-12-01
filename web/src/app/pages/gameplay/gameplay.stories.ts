@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { createGameState } from '../../testing/game-state-fixtures';
 import { mobile, withGame } from '../../testing/storybook/providers';
 import { Gameplay } from './gameplay';
@@ -35,9 +35,34 @@ export const ConfirmsBeforeStarting: Story = {
     await expect(canvas.queryByRole('timer')).not.toBeInTheDocument();
     const correct = await canvas.findByRole('button', { name: 'Correct +1' }, { timeout: 6000 });
     await expect(canvas.getByRole('timer')).toHaveTextContent('60s');
+    await expect(canvas.getByRole('button', { name: /^Pass$/ })).toBeDisabled();
+    await expect(
+      canvas.getByText('Passing is not allowed in round one.', { exact: true }),
+    ).toBeVisible();
     await expect(canvas.getByRole('region', { name: 'Current card' })).toBeVisible();
     await userEvent.click(correct);
     await expect(canvas.getByRole('status')).toHaveTextContent('49 / 50 cards remaining');
   },
+};
+const passesToNextCard: Story['play'] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByRole('button', { name: 'Start Turn' }));
+  const pass = await canvas.findByRole('button', { name: /^Pass$/ }, { timeout: 6000 });
+  const heading = within(canvas.getByRole('region', { name: 'Current card' })).getByRole('heading');
+  const before = heading.textContent;
+  await expect(pass).toBeEnabled();
+  await userEvent.click(pass);
+  await waitFor(() => expect(heading.textContent).not.toBe(before));
+  await expect(canvas.getByRole('status')).toHaveTextContent('50 / 50 cards remaining');
+};
+export const RoundTwoPassing: Story = {
+  tags: ['!visual'],
+  decorators: [withGame(createGameState({ round: 2 }))],
+  play: passesToNextCard,
+};
+export const RoundThreePassing: Story = {
+  tags: ['!visual'],
+  decorators: [withGame(createGameState({ round: 3 }))],
+  play: passesToNextCard,
 };
 export const Mobile: Story = { globals: mobile };

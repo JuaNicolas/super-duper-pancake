@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/**/*.spec.ts",
+    "src/**/*.stories.ts",
+    "e2e/tests/**/*.spec.ts",
+    "component-tests/**/*.spec.ts",
+    ".storybook/{main,preview}.ts",
+    "*.config.{ts,mts,mjs,cjs}",
+    "scripts/*.mjs"
+  ],
+  "project": [
+    "src/**/*.{ts,mdx}",
+    "e2e/**/*.ts",
+    "component-tests/**/*.ts",
+    ".storybook/**/*.ts",
+    "*.config.{ts,mts,mjs,cjs}",
+    "scripts/*.mjs"
+  ]
+}

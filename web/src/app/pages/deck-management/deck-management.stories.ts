@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/angular-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { mobile } from '../../testing/storybook/providers';
+import { createDeck } from '../../testing/game-fixtures';
 import { DeckManagement } from './deck-management';
 
 const meta = {
@@ -18,7 +19,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<DeckManagement>;
 
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Party classics' })).toBeVisible();
+    await expect(canvas.getByText(/\d+ characters · Built-in/)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  },
+};
 export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -32,6 +40,23 @@ export const Error: Story = {
     await userEvent.type(canvas.getByRole('textbox', { name: 'Deck JSON' }), 'invalid');
     await userEvent.click(canvas.getByRole('button', { name: 'Import JSON' }));
     await expect(canvas.getByRole('alert')).toHaveTextContent('The deck file is not valid JSON.');
+  },
+};
+export const ImportsPastedJson: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const deck = createDeck(2);
+    const json = canvas.getByRole('textbox', { name: 'Deck JSON' });
+    await userEvent.click(json);
+    await userEvent.paste(JSON.stringify(deck));
+    await userEvent.click(canvas.getByRole('button', { name: 'Import JSON' }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Deck imported.');
+    await expect(canvas.getByRole('heading', { name: deck.name })).toBeVisible();
+    await userEvent.clear(json);
+    await userEvent.type(json, 'invalid');
+    await userEvent.click(canvas.getByRole('button', { name: 'Import JSON' }));
+    await expect(canvas.getByRole('alert')).toHaveTextContent('The deck file is not valid JSON.');
+    await expect(canvas.getByRole('heading', { name: deck.name })).toBeVisible();
   },
 };
 export const Mobile: Story = { globals: mobile };

@@ -38,6 +38,9 @@ This will compile your project and store the build artifacts in the `dist/` dire
 
 ## Running unit tests
 
+See the [testing pyramid](../docs/testing-pyramid.md) for which behaviors belong
+in unit, Storybook/component and E2E tests, and the current coverage audit.
+
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
 
 ```bash
@@ -73,5 +76,9 @@ for the state inventory, interaction/accessibility testing, visual baselines and
 how to develop new stories.
 
 ## Additional Resources
+
+See the [CI/CD guide](../docs/ci-cd.md) for quality commands, coverage and
+performance budgets, GitHub Actions, manual Netlify deployment, releases and
+repository protection settings.
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

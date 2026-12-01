@@ -19,24 +19,29 @@ describe('Game navigation', () => {
     expect(gamePath('finished')).toBe('/final-results');
   });
 
-  it('guards gameplay against missing or incompatible progress', () => {
+  it.each([
+    { path: 'deck-selection', phase: 'deck-selection' },
+    { path: 'gameplay', phase: 'playing' },
+    { path: 'round-summary', phase: 'round-summary' },
+    { path: 'final-results', phase: 'finished' },
+  ])('guards $path against missing or incompatible progress', ({ path, phase }) => {
     const state = vi.fn().mockReturnValue(null);
     TestBed.configureTestingModule({
       providers: [provideRouter(routes), { provide: GameService, useValue: { state } }],
     });
-    const guard = routes.find((route) => route.path === 'gameplay')!
-      .canActivate![0] as CanActivateFn;
+    const guard = routes.find((route) => route.path === path)!.canActivate![0] as CanActivateFn;
     const check = () =>
       TestBed.runInInjectionContext(() =>
         guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
       );
     const router = TestBed.inject(Router);
     expect(router.serializeUrl(check() as ReturnType<Router['createUrlTree']>)).toBe('/team-setup');
-    state.mockReturnValue({ phase: 'round-summary' });
+    const incompatible = phase === 'playing' ? 'finished' : 'playing';
+    state.mockReturnValue({ phase: incompatible });
     expect(router.serializeUrl(check() as ReturnType<Router['createUrlTree']>)).toBe(
-      '/round-summary',
+      gamePath(incompatible),
     );
-    state.mockReturnValue({ phase: 'playing' });
+    state.mockReturnValue({ phase });
     expect(check()).toBe(true);
   });
 });

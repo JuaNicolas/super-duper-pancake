@@ -46,6 +46,8 @@ __screenshots__/
 /.storybook/.cache/
 /storybook-report/
 /storybook-test-results/
+/reports/
+/.lighthouseci/
 
 # System files
 .DS_Store

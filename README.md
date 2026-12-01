@@ -7,7 +7,7 @@ lazy-loaded routing, Signals, Angular Material, TypeScript, and SCSS.
 
 ## Run locally
 
-Requires Node.js 22.22.3+ or a supported newer LTS release and npm.
+Use Node.js 24 LTS (see `.node-version`) and npm.
 
 ```sh
 cd web
@@ -26,12 +26,24 @@ From `web`:
 ```sh
 npm test -- --watch=false
 npm run test:coverage
-npm run build
-npx prettier --check "src/**/*.{ts,html,scss,json}"
+npm run typecheck
+npm run lint
+npm run format:check
+npm run check:cycles
+npm run check:dead-code
+npm run test:tooling
+npm run build:ci
+npm run check:bundle
 ```
 
-There is no separate ESLint configuration. Tests use the Angular CLI's Vitest
-runner.
+Tests use the Angular CLI's Vitest runner. CI also checks story/E2E types,
+Storybook interactions/accessibility, three-browser production E2E, Lighthouse
+and security. See the [CI/CD guide](docs/ci-cd.md) for the architecture review,
+coverage/bundle budgets, branch protection, manual Netlify deployment and
+validated-artifact releases.
+
+See the [testing pyramid](docs/testing-pyramid.md) for current coverage ownership,
+the unit/component/E2E review, reduced browser suite and remaining risk gaps.
 
 Playwright covers the complete game experience on Chromium, Firefox, and WebKit.
 From `web`, run `npm run e2e:install`, `npm run e2e:typecheck`, then `npm run e2e`.
@@ -44,8 +56,10 @@ accessibility checks, and `npm run storybook:build` for the static library.
 See the [component testing guide](docs/component-testing.md) for supported states,
 new-story conventions, visual regression preparation, and CI integration.
 
-`test:coverage` generates HTML and JSON summaries in `web/coverage/party-cards`
-and excludes test-only builders. These metrics cover represented test sources,
+`test:coverage` generates HTML, LCOV and JSON summaries in `web/coverage/party-cards`
+and enforces 80/75/80/80 statements/branches/functions/lines thresholds.
+It includes application TypeScript and excludes tests, stories and test-only
+builders. These metrics cover represented test sources,
 not every untested route. See the [test-suite review](docs/testing-review.md)
 for the coverage assessment, added edge cases, factories, and future strategy.
 

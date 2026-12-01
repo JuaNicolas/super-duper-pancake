@@ -1,0 +1,24 @@
+name: Set up Angular workspace
+description: Install the pinned Node line and locked dependencies; optionally cache Angular compilation.
+inputs:
+  angular-cache:
+    description: Restore Angular's incremental compilation cache
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.angular-cache == 'true'
+      with:
+        path: web/.angular/cache
+        key: ${{ runner.os }}-${{ runner.arch }}-angular-${{ github.job }}-${{ hashFiles('.node-version', 'web/package-lock.json', 'web/angular.json', 'web/tsconfig*.json') }}-${{ hashFiles('web/src/**') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.arch }}-angular-${{ github.job }}-${{ hashFiles('.node-version', 'web/package-lock.json', 'web/angular.json', 'web/tsconfig*.json') }}-
+    - run: npm ci --no-audit --fund=false
+      shell: bash
+      working-directory: web
