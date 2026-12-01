@@ -3,18 +3,20 @@ import { provideRouter } from '@angular/router';
 import { applicationConfig } from '@storybook/angular-vite';
 import { provideTranslations } from '../../core/i18n/translation.service';
 import { GAME_STORAGE_KEY } from '../../core/services/game.service';
+import { DECK_STORAGE_KEY } from '../../core/services/deck.service';
 import { StorageService } from '../../core/services/storage.service';
 import { TurnSoundService } from '../../core/services/turn-sound.service';
 import { createGameState } from '../game-state-fixtures';
-import type { GameState } from '../../core/models/game.models';
+import type { Deck, GameState } from '../../core/models/game.models';
 
 class StoryStorage extends StorageService {
   private readonly values: Map<string, unknown>;
 
-  constructor(game: GameState | null) {
+  constructor(game: GameState | null, decks: Deck[]) {
     super();
     this.values = new Map<string, unknown>([['party-cards.language.v1', 'en']]);
     if (game) this.values.set(GAME_STORAGE_KEY, structuredClone(game));
+    this.values.set(DECK_STORAGE_KEY, structuredClone(decks));
   }
 
   override read<T>(key: string): T | null {
@@ -33,11 +35,14 @@ class StoryStorage extends StorageService {
 @Component({ selector: 'app-story-destination', template: '' })
 class StoryDestination {}
 
-export function storyProviders(game: GameState | null = null): (Provider | EnvironmentProviders)[] {
+export function storyProviders(
+  game: GameState | null = null,
+  decks: Deck[] = [],
+): (Provider | EnvironmentProviders)[] {
   return [
     ...provideTranslations(),
     provideRouter([{ path: '**', component: StoryDestination }]),
-    { provide: StorageService, useFactory: () => new StoryStorage(game) },
+    { provide: StorageService, useFactory: () => new StoryStorage(game, decks) },
     {
       provide: TurnSoundService,
       useValue: {
@@ -50,8 +55,8 @@ export function storyProviders(game: GameState | null = null): (Provider | Envir
   ];
 }
 
-export const withGame = (state: GameState) =>
-  applicationConfig({ providers: storyProviders(state) });
+export const withGame = (state: GameState, decks: Deck[] = []) =>
+  applicationConfig({ providers: storyProviders(state, decks) });
 
 export const mobile = {
   viewport: { value: 'mobile', isRotated: false },

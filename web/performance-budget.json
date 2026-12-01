@@ -1,0 +1,13 @@
+{
+  "initialWarningBytes": 500000,
+  "initialErrorBytes": 750000,
+  "javascriptGzipErrorBytes": 300000,
+  "assetWarningBytes": 500000,
+  "assetErrorBytes": 1000000,
+  "growthWarningPercent": 10,
+  "growthErrorPercent": 20,
+  "baseline": {
+    "initialBytes": 409759,
+    "javascriptGzipBytes": 190700
+  }
+}

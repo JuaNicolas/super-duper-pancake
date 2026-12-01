@@ -38,6 +38,11 @@ Use the panel's run-tests control to run the same stories inside Storybook.
 
 ## Layers of protection
 
+The [testing pyramid](testing-pyramid.md) documents the coverage audit and why
+isolated UI variants live here rather than in cross-browser E2E. The library
+currently contains 64 stories across 15 groups; not every rendered state needs
+its own play function.
+
 | Layer            | Responsibility                                                                     | Command                                                                   |
 | ---------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Unit/integration | Service rules, persistence validation, swipes, Angular bindings and lifecycle      | `npm test -- --watch=false`                                               |
@@ -62,22 +67,23 @@ Every component group has a default story. Mobile stories are supplied for all
 layout-bearing groups; the live countdown uses the presentation's mobile story.
 Only supported, meaningful states are represented:
 
-| Component group      | Stories/states                                                    | Loading / empty / error applicability                                               |
-| -------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Buttons              | Default, disabled, mobile; activation and tab order               | Synchronous actions; loading/empty/error are not button states                      |
-| Timer                | Default, stopped, expired, mobile; start/stop/real expiry         | Expired is the supported terminal state; no asynchronous data loading               |
-| Card                 | Default, hidden, revealed, empty, mobile, reveal/hide interaction | No card and hidden card omit secret data from the DOM; no fetch/error state         |
-| Team selector        | Default, empty, odd roster, mobile; move-player output            | No network loading; invalid team composition is handled by the player form          |
-| Scoreboard           | Default, empty, zero scores, mobile                               | Input-only projection; no fetch/error state                                         |
-| Turn confirmation    | Default, disabled, round-two/three rules, mobile                  | Valid team/player data is a gameplay prerequisite, not a loading/error state        |
-| Countdown dialog     | Default (3), 2, 1, GO, mobile; ARIA/focus-trap checks             | Finite local countdown, with no loading/empty/error state                           |
-| Live countdown       | Default; emits completion exactly once                            | Timing integration only; not a visual baseline                                      |
-| Turn flow            | Default, mobile, confirmation-to-card interaction                 | Confirms readiness before countdown; repeated Enter cannot skip it                  |
-| Round summary        | Default, no guesses for second team, round two, mobile            | Empty per-team statistics are supported; missing game is route-guarded              |
-| Final results        | Default winner, tie, mobile                                       | Empty/missing game is route-guarded; scores are derived, not asynchronously fetched |
-| Language selector    | Default, mouse switch, keyboard switch, mobile                    | Bundled catalogs; no loading/empty/error state                                      |
-| Player form controls | Default, empty, error, filled/moved roster, mobile                | Required-name and minimum-team errors use the real application validation           |
-| Deck editor controls | Default, empty, error, mobile                                     | Malformed JSON produces the real alert; no artificial network loading               |
+| Component group      | Stories/states                                                     | Loading / empty / error applicability                                                    |
+| -------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Buttons              | Default, disabled, mobile; activation and tab order                | Synchronous actions; loading/empty/error are not button states                           |
+| Timer                | Default, stopped, expired, mobile; start/stop/real expiry          | Expired is the supported terminal state; no asynchronous data loading                    |
+| Card                 | Default, hidden, revealed, empty, mobile, reveal/hide interaction  | No card and hidden card omit secret data from the DOM; no fetch/error state              |
+| Team selector        | Default, empty, odd roster, mobile; move-player output             | No network loading; invalid team composition is handled by the player form               |
+| Deck selection       | Default, insufficient cards, selection error, mobile               | Synchronous local decks; minimum-card and command errors are supported, no loading state |
+| Scoreboard           | Default, empty, zero scores, mobile                                | Input-only projection; no fetch/error state                                              |
+| Turn confirmation    | Default, disabled, round-two/three rules, mobile                   | Valid team/player data is a gameplay prerequisite, not a loading/error state             |
+| Countdown dialog     | Default (3), 2, 1, GO, mobile; ARIA/focus-trap checks              | Finite local countdown, with no loading/empty/error state                                |
+| Live countdown       | Default; emits completion exactly once                             | Timing integration only; not a visual baseline                                           |
+| Turn flow            | Default, mobile, confirmation-to-card, passing in rounds two/three | Confirms readiness before countdown; repeated Enter cannot skip it                       |
+| Round summary        | Default, no guesses for second team, round two, mobile             | Empty per-team statistics are supported; missing game is route-guarded                   |
+| Final results        | Both winners, tie, mobile                                          | Empty/missing game is route-guarded; scores are derived, not asynchronously fetched      |
+| Language selector    | Default, mouse switch, keyboard switch, mobile                     | Bundled catalogs; no loading/empty/error state                                           |
+| Player form controls | Default, empty, error, filled/moved/removed roster, mobile         | Required-name and minimum-team errors use the real application validation                |
+| Deck editor controls | Default, empty, error, pasted import/recovery, mobile              | Malformed JSON produces the real alert; no artificial network loading                    |
 
 There are no fake loading spinners, error flags, or success-shaped fallback data
 added just to populate the story catalog. New states should be added when the
@@ -129,6 +135,8 @@ accessibility checks. Do not copy these decorators into every story.
 - Use `withGame(state)` for page stories. It runs the real `GameService` with a
   legal history; it does not invent independent score counters or stub gameplay
   commands. Use stable IDs, names and historical timestamps.
+- Use `withGame(state, decks)` to seed fresh custom decks for selection stories;
+  these records also remain in memory and never touch browser storage.
 - Small story-only hosts may connect existing service commands or demonstrate
   input/output changes; do not duplicate production markup or business rules.
 - Use `fn()` for outputs that a play function asserts. Use role/name selectors
@@ -210,12 +218,13 @@ without accounts or tokens.
 
 ## Continuous integration
 
-`.github/workflows/storybook.yml` installs the locked dependencies and Chromium,
-checks story types, builds the static library, then runs all interaction and
-accessibility tests. It uploads the library, JUnit output and failure diagnostics
-for 14 days. Make this job a required check alongside the existing E2E checks.
+[CI](../.github/workflows/ci.yml) checks story types in the quality job, then
+installs Chromium, builds the static library and runs all interaction and
+accessibility tests on full runs. It uploads the library, JUnit output
+(`web/reports/storybook.xml`) and failure diagnostics for 14 days.
+Require the aggregate **CI gate** check; see the [CI/CD guide](ci-cd.md).
 
 After generating and approving Linux visual baselines, add
 `npm run storybook:visual` to that workflow. Visual comparisons are deliberately
 not merge-blocking before a baseline review. Do not regenerate baselines in CI.
-Keep the existing production-build and unit-test checks as separate safeguards.
+Production-build and unit-test jobs remain independent safeguards.

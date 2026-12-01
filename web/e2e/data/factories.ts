@@ -1,4 +1,4 @@
-export { createDeck, createTeams } from '../../src/app/testing/game-fixtures';
+export { createDeck } from '../../src/app/testing/game-fixtures';
 export { createGameState } from '../../src/app/testing/game-state-fixtures';
 
 export const TEST_TIME = Date.UTC(2026, 0, 1, 12);

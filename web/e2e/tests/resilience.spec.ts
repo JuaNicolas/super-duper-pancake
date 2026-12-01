@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/test';
-import { createGameState, GAME_KEY } from '../data/factories';
+import { createGameState, GAME_KEY, TEST_TIME } from '../data/factories';
 import { readGame } from '../utils/storage';
 import { setGameTime } from '../utils/clock';
 
@@ -26,6 +26,10 @@ test.describe('saved games', () => {
     expect(await readGame(page)).toEqual(before);
     await setGameTime(page, deadline);
     await expect(game.handoff).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText("Time's up!");
+    await expect(game.card).toBeHidden();
+    await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await expect(page.getByRole('alert')).toBeHidden();
     await page.reload();
     const after = await readGame(page);
     expect(after.turn).toBeNull();
@@ -49,6 +53,79 @@ test.describe('saved games', () => {
     await page.getByRole('link', { name: 'Resume saved game', exact: true }).click();
     await expect(game.handoff).toBeVisible();
     expect(await readGame(page)).toEqual(saved);
+  });
+
+  test('reloads during preparation back to handoff without starting a turn', async ({
+    game,
+    page,
+  }) => {
+    await game.goto();
+    const before = await readGame(page);
+    await game.confirmTurn();
+    await page.reload();
+    await expect(game.handoff).toBeVisible();
+    await expect(game.countdown).toBeHidden();
+    await expect(game.card).toBeHidden();
+    await page.clock.runFor(3500);
+    expect(await readGame(page)).toEqual(before);
+    await expect(game.timer).toBeHidden();
+  });
+
+  test('preserves a saved game when replacement is cancelled and replaces it only after confirmation', async ({
+    home,
+    page,
+  }) => {
+    await home.goto();
+    const before = await readGame(page);
+    page.once('dialog', async (dialog) => {
+      expect(dialog.type()).toBe('confirm');
+      await dialog.dismiss();
+    });
+    await page.getByRole('button', { name: 'Start new game', exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await readGame(page)).toEqual(before);
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Resume saved game', exact: true })).toBeVisible();
+    expect(await readGame(page)).toEqual(before);
+    page.once('dialog', async (dialog) => dialog.accept());
+    await home.startNewGame();
+    const replaced = await readGame(page);
+    expect(replaced.phase).toBe('setup');
+    expect(replaced.deck).toEqual([]);
+    expect(replaced.turns).toEqual([]);
+  });
+});
+
+test.describe('turn expired while the page was closed', () => {
+  const saved = createGameState({ round: 2, remaining: 49 });
+  const team = saved.teams[saved.activeTeamIndex];
+  saved.turn = {
+    id: 'expired-active-turn',
+    teamId: team.id,
+    playerId: team.players[saved.playerIndices[saved.activeTeamIndex]].id,
+    round: saved.round,
+    correctCardIds: [],
+    passedCardIds: [],
+    startedAt: TEST_TIME - 60_000,
+    endsAt: TEST_TIME,
+  };
+  saved.currentCardId = saved.remainingCardIds[0];
+  test.use({ savedGame: saved });
+
+  test('closes the restored turn once without revealing or scoring the unsolved card', async ({
+    game,
+    page,
+  }) => {
+    await game.goto();
+    await expect(page.getByRole('alert')).toContainText("Time's up!");
+    await expect(game.card).toBeHidden();
+    const closed = await readGame(page);
+    expect(closed.turn).toBeNull();
+    expect(closed.remainingCardIds).toEqual(saved.remainingCardIds);
+    expect(closed.turns.at(-1)).toEqual({ ...saved.turn, endedAt: saved.turn!.endsAt });
+    await page.reload();
+    await expect(game.handoff).toBeVisible();
+    expect(await readGame(page)).toEqual(closed);
   });
 });
 

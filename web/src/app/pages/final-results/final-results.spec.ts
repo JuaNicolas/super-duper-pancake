@@ -47,55 +47,39 @@ describe('FinalResults', () => {
     { points: 30, winner: 'Team A wins!' },
     { points: 20, winner: 'Team B wins!' },
     { points: 25, winner: "It's a tie!" },
-  ])('renders $winner with all three rounds of scores', ({ points, winner }) => {
+  ])('derives $winner and all three rounds of scores from turn history', ({ points, winner }) => {
     finishGame(points);
 
-    const fixture = TestBed.createComponent(FinalResults);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const component = TestBed.createComponent(FinalResults).componentInstance;
 
     expect(game.state()!.phase).toBe('finished');
-    expect(element.querySelector('h1')!.textContent).toBe(winner);
-    expect(element.querySelector('.eyebrow')!.textContent).toContain('150 points awarded');
-    const rows = element.querySelectorAll('tbody tr');
-    expect(rows).toHaveLength(2);
-    for (const [index, row] of Array.from(rows).entries()) {
-      const perRound = index === 0 ? points : 50 - points;
-      expect(row.querySelector('th')!.textContent).toBe(index === 0 ? 'Team A' : 'Team B');
-      expect(Array.from(row.querySelectorAll('td'), (cell) => Number(cell.textContent))).toEqual([
-        perRound,
-        perRound,
-        perRound,
-        perRound * 3,
-      ]);
-    }
+    expect(component.winner()).toBe(winner);
+    expect(component.totalPoints()).toBe(150);
+    expect(game.scores().map(({ rounds, total }) => [...rounds, total])).toEqual([
+      [points, points, points, points * 3],
+      [50 - points, 50 - points, 50 - points, (50 - points) * 3],
+    ]);
   });
 
   it('renders safely without saved results and derives the total rather than assuming 150', () => {
-    const fixture = TestBed.createComponent(FinalResults);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const component = TestBed.createComponent(FinalResults).componentInstance;
 
-    expect(element.querySelector('h1')!.textContent).toBe("It's a tie!");
-    expect(element.querySelector('.eyebrow')!.textContent).toContain('0 points awarded');
-    expect(element.querySelectorAll('tbody tr')).toHaveLength(0);
+    expect(component.winner()).toBe("It's a tie!");
+    expect(component.totalPoints()).toBe(0);
+    expect(game.scores()).toEqual([]);
   });
 
-  it('starts a clean setup when Play again is clicked', () => {
+  it('starts a clean setup and navigates when playing again', () => {
     finishGame(30);
-    const fixture = TestBed.createComponent(FinalResults);
-    fixture.detectChanges();
+    const component = TestBed.createComponent(FinalResults).componentInstance;
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
-    fixture.detectChanges();
+    component.again();
 
     expect(game.state()!.phase).toBe('setup');
     expect(game.state()!.deck).toEqual([]);
     expect(game.state()!.turns).toEqual([]);
     expect(game.scores()).toEqual([]);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.eyebrow')!.textContent).toContain(
-      '0 points awarded',
-    );
+    expect(component.totalPoints()).toBe(0);
     expect(TestBed.inject(TimerService).running()).toBe(false);
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(['/team-setup']);
   });

@@ -1,5 +1,9 @@
 # Test-suite review and improvement
 
+This report records historical service/UI coverage measurements. For the current
+unit/component/E2E ownership review, suite refactor and remaining gaps, see the
+[testing pyramid](testing-pyramid.md).
+
 ## Summary
 
 The existing suite already protected most core game rules. The initial review added

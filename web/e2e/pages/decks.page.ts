@@ -35,10 +35,4 @@ export class DecksPage {
     await this.page.getByRole('button', { name: 'Save deck', exact: true }).click();
     await expect(this.page.getByRole('status')).toHaveText('Deck saved.');
   }
-
-  async importJson(deck: Deck) {
-    await this.json.fill(JSON.stringify(deck));
-    await this.page.getByRole('button', { name: 'Import JSON', exact: true }).click();
-    await expect(this.page.getByRole('status')).toHaveText('Deck imported.');
-  }
 }

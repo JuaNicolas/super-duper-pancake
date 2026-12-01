@@ -82,52 +82,6 @@ describe('TeamSetup', () => {
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/deck-selection']);
   });
 
-  it('connects the roster form, balancing, switching, and removing players', async () => {
-    const element = fixture.nativeElement as HTMLElement;
-    const input = element.querySelector<HTMLInputElement>('input[name="playerName"]')!;
-    const balance = element.querySelector<HTMLButtonElement>('button[mat-stroked-button]')!;
-    const choose = element.querySelector<HTMLButtonElement>('div.actions button')!;
-    expect(balance.disabled).toBe(true);
-    expect(choose.disabled).toBe(true);
-
-    for (let index = 1; index <= 4; index++) {
-      input.value = `  Player ${index}  `;
-      input.dispatchEvent(new Event('input'));
-      await fixture.whenStable();
-      element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-      await fixture.whenStable();
-    }
-    fixture.detectChanges();
-    expect(input.value).toBe('');
-    expect(component.players().map((player) => player.name)).toEqual([
-      'Player 1',
-      'Player 2',
-      'Player 3',
-      'Player 4',
-    ]);
-    expect(balance.disabled).toBe(false);
-    balance.click();
-    fixture.detectChanges();
-    expect(choose.disabled).toBe(false);
-    expect(element.querySelectorAll('.panel')).toHaveLength(2);
-
-    element
-      .querySelector<HTMLButtonElement>('[aria-label="Switch team: Move Player 1 to other team"]')!
-      .click();
-    choose.click();
-    fixture.detectChanges();
-    expect(component.teams().map((team) => team.players.length)).toEqual([1, 3]);
-    expect(element.querySelector('[role="alert"]')!.textContent).toContain('at least two');
-    expect(game.setupTeams).not.toHaveBeenCalled();
-
-    element.querySelector<HTMLButtonElement>('[aria-label="Remove Player 1"]')!.click();
-    fixture.detectChanges();
-    expect(component.players()).toHaveLength(3);
-    expect(element.querySelectorAll('.panel')).toHaveLength(0);
-    expect(balance.disabled).toBe(true);
-    expect(choose.disabled).toBe(true);
-  });
-
   it('rejects overlong names without discarding an already balanced roster', () => {
     addPlayers(4);
     component.balance();

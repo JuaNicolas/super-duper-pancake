@@ -27,10 +27,14 @@ export class TeamSetupPage {
     }
   }
 
-  async startGame() {
+  async startGame(deckName = 'Party classics') {
     await this.chooseDeck.click();
     await expect(this.page.getByRole('heading', { name: 'Pick your cast' })).toBeVisible();
-    await this.page.getByRole('button', { name: 'Play this deck', exact: true }).click();
+    await this.page
+      .locator('mat-card')
+      .filter({ has: this.page.getByRole('heading', { name: deckName, exact: true }) })
+      .getByRole('button', { name: 'Play this deck', exact: true })
+      .click();
     await expect(this.page).toHaveURL(/\/gameplay$/);
   }
 }

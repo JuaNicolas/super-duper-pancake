@@ -1,0 +1,39 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      angular:
+        patterns:
+          [
+            "@angular/*",
+            "@angular-devkit/*",
+            "angular-eslint",
+            "@angular-eslint/*",
+          ]
+      storybook:
+        patterns: ["storybook", "@storybook/*"]
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+        exclude-patterns:
+          [
+            "@angular/*",
+            "angular-eslint",
+            "@storybook/*",
+            "storybook",
+            "@vitest/*",
+            "vitest",
+          ]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

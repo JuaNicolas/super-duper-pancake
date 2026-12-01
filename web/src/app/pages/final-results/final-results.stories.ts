@@ -19,6 +19,10 @@ tied.turns.push({
 tied.activeTeamIndex = 0;
 tied.playerIndices = [0, 0];
 
+const secondTeamWins = structuredClone(tied);
+secondTeamWins.turns[2].correctCardIds = [];
+secondTeamWins.turns[3].correctCardIds = secondTeamWins.deck.map((card) => card.id);
+
 const meta = {
   title: 'Results/Final results',
   component: FinalResults,
@@ -47,6 +51,14 @@ export const Tie: Story = {
   decorators: [withGame(tied)],
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('heading', { name: "It's a tie!" })).toBeVisible();
+  },
+};
+export const SecondTeamWins: Story = {
+  decorators: [withGame(secondTeamWins)],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Team B wins!' })).toBeVisible();
+    await expect(canvas.getByRole('row', { name: 'Team B 0 50 50 100' })).toBeVisible();
   },
 };
 export const Mobile: Story = { globals: mobile };

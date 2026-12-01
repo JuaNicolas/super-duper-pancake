@@ -1,16 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '../fixtures/test';
 import { createDeck, DECKS_KEY } from '../data/factories';
+import { readGame } from '../utils/storage';
 
-test('lists the built-in deck without allowing deletion', async ({ decks }) => {
-  await decks.goto();
-  await expect(decks.panel('Party classics')).toContainText('70 characters');
-  await expect(decks.panel('Party classics').getByRole('button', { name: 'Delete' })).toHaveCount(
-    0,
-  );
-});
-
-test('creates, edits and deletes a custom deck persistently', async ({ decks, page }) => {
+test('creates and edits a custom deck, plays it, then deletes the source without losing the game', async ({
+  decks,
+  home,
+  teams,
+  game,
+  page,
+}) => {
   const deck = createDeck();
   await decks.goto();
   await decks.create(deck);
@@ -26,6 +25,18 @@ test('creates, edits and deletes a custom deck persistently', async ({ decks, pa
   await expect(decks.panel('Updated cast')).toContainText('51 characters');
   await page.reload();
   await expect(decks.panel('Updated cast')).toBeVisible();
+  await home.goto();
+  await home.startNewGame();
+  await teams.createTeams();
+  await teams.startGame('Updated cast');
+  const saved = await readGame(page);
+  expect(saved.deck).toHaveLength(50);
+  expect(
+    saved.deck.every((card) =>
+      [...deck.cards.map((source) => source.name), 'Extra character'].includes(card.name),
+    ),
+  ).toBe(true);
+  await decks.goto();
   page.once('dialog', async (dialog) => {
     expect(dialog.type()).toBe('confirm');
     expect(dialog.message()).toContain('Updated cast');
@@ -38,6 +49,11 @@ test('creates, edits and deletes a custom deck persistently', async ({ decks, pa
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), DECKS_KEY)).toEqual(
     [],
   );
+  expect(await readGame(page)).toEqual(saved);
+  await home.goto();
+  await page.getByRole('link', { name: 'Resume saved game', exact: true }).click();
+  await game.startTurn();
+  expect(saved.deck.map((card) => card.name)).toContain(await game.card.textContent());
 });
 
 test('imports a JSON file and exports a portable deck', async ({ decks, page }, testInfo) => {
@@ -59,18 +75,5 @@ test('imports a JSON file and exports a portable deck', async ({ decks, page }, 
   expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(deck);
   expect(JSON.parse(await decks.json.inputValue())).toEqual(deck);
   await page.reload();
-  await expect(decks.panel(deck.name)).toBeVisible();
-});
-
-test('imports pasted JSON and rejects malformed input without losing decks', async ({
-  decks,
-  page,
-}) => {
-  await decks.goto();
-  const deck = createDeck();
-  await decks.importJson(deck);
-  await decks.json.fill('{invalid');
-  await page.getByRole('button', { name: 'Import JSON', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('The deck file is not valid JSON.');
   await expect(decks.panel(deck.name)).toBeVisible();
 });

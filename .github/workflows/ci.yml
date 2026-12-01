@@ -1,0 +1,284 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: web
+
+jobs:
+  changes:
+    name: Classify validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.scope.outputs.app }}
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        name: Select safe validation scope
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          full=true
+          if [[ "$EVENT" == push && "$BRANCH" != main ]]; then
+            full=false
+            open_prs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" -f state=open --jq length)
+            if [[ "$open_prs" != 0 ]]; then
+              echo "app=false" >> "$GITHUB_OUTPUT"
+              echo "full=false" >> "$GITHUB_OUTPUT"
+              echo "Push validation delegated to the open PR run." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          app=true
+          if [[ "$EVENT" != workflow_dispatch && "$BRANCH" != main ]]; then
+            if [[ "$EVENT" == pull_request ]]; then
+              base="$PR_BASE"
+            elif [[ "$EVENT" == merge_group ]]; then
+              base="$MERGE_BASE"
+            elif [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
+              base="$BEFORE"
+              git fetch --no-tags origin "$base"
+            else
+              base=$(git merge-base HEAD origin/main)
+            fi
+            git diff --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"
+            if ! awk '$0 !~ /\.md$/ && /^(web\/|\.github\/|\.node-version$|netlify\.toml$)/ { found=1 }
+              END { exit !found }' "$RUNNER_TEMP/changed-files.txt"; then
+              app=false
+            fi
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          printf '## Validation scope\n\nApplication: **%s**; full browser/security pipeline: **%s**.\n' \
+            "$app" "$full" >> "$GITHUB_STEP_SUMMARY"
+
+  quality:
+    name: Code quality
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run e2e:typecheck
+      - run: npm run storybook:typecheck
+      - run: npm run lint:ci
+      - name: Annotate lint diagnostics
+        if: ${{ !cancelled() && hashFiles('web/reports/eslint.json') != '' }}
+        run: node scripts/ci-summary.mjs eslint reports/eslint.json
+      - run: npm run check:cycles
+      - run: npm run check:dead-code
+      - run: npm run test:tooling
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: quality-diagnostics
+          path: web/reports/eslint.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  unit:
+    name: Unit tests and coverage
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+        with:
+          angular-cache: "true"
+      - run: npm run test:coverage
+      - name: Publish coverage summary
+        if: ${{ !cancelled() && hashFiles('web/coverage/party-cards/coverage-summary.json') != '' }}
+        run: node scripts/ci-summary.mjs coverage coverage/party-cards/coverage-summary.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: unit-coverage
+          path: web/coverage/
+          retention-days: 14
+
+  build:
+    name: Production build and bundle budgets
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+        with:
+          angular-cache: "true"
+      - run: npm run build:ci
+      - run: npm run check:bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-web
+          path: web/dist/party-cards/browser/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: bundle-analysis
+          path: |
+            web/dist/party-cards/browser-stats.json
+            web/reports/bundle.json
+          retention-days: 14
+
+  storybook:
+    name: Storybook interactions and accessibility
+    needs: [changes, quality]
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - run: npx playwright install --with-deps chromium
+      - run: npm run storybook:build
+      - run: npm run storybook:test -- --reporter=default --reporter=junit --outputFile=reports/storybook.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: storybook-library-and-results
+          path: |
+            web/storybook-static/
+            web/reports/storybook.xml
+            web/src/**/__screenshots__/
+          retention-days: 14
+
+  e2e:
+    name: Playwright (${{ matrix.browser }})
+    needs: [changes, quality, build]
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      E2E_USE_BUILD: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: production-web
+          path: web/dist/party-cards/browser
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run e2e:ci -- --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-${{ matrix.browser }}
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 14
+
+  performance:
+    name: Production performance
+    needs: [changes, quality, build]
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: production-web
+          path: web/dist/party-cards/browser
+      - run: npx playwright install --with-deps chromium
+      - name: Audit production bundle
+        run: |
+          export CHROME_PATH
+          CHROME_PATH=$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath())")
+          npm run performance
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: lighthouse-reports
+          path: |
+            web/.lighthouseci/
+            web/reports/lighthouse/
+          include-hidden-files: true
+          retention-days: 14
+
+  security:
+    name: Security
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+
+  gate:
+    name: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && 'Feature gate' || 'CI gate' }}
+    if: always()
+    needs:
+      [changes, quality, unit, build, storybook, e2e, performance, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarize and enforce required results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        working-directory: .
+        run: |
+          {
+            echo '## CI results'
+            echo '| Stage | Result |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"

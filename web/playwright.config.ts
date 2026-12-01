@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const port = 4300;
 const baseURL = `http://127.0.0.1:${port}`;
 const ci = !!process.env['CI'];
+const production = process.env['E2E_USE_BUILD'] === 'true';
 
 export default defineConfig({
   testDir: './e2e/tests',
@@ -25,9 +26,9 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: `npm run start -- --host 127.0.0.1 --port ${port}`,
+    command: production ? 'npm run serve:dist' : `npm run start -- --host 127.0.0.1 --port ${port}`,
     url: baseURL,
-    reuseExistingServer: !ci,
+    reuseExistingServer: !ci && !production,
     timeout: 120_000,
     env: { NG_CLI_ANALYTICS: 'false' },
   },
