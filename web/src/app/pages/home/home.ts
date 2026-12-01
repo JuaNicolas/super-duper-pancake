@@ -20,8 +20,12 @@ export class Home {
   readonly gamePath = gamePath;
 
   start(): void {
-    if (this.game.state() && !window.confirm(this.translation.translate('home.replace'))) return;
-    this.game.newGame();
+    if (
+      (this.game.state() || this.game.invalidSave()) &&
+      !window.confirm(this.translation.translate('home.replace'))
+    )
+      return;
+    this.game.newGame(this.game.invalidSave());
     void this.router.navigate(['/team-setup']);
   }
 }

@@ -6,7 +6,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: clamp(0.25rem, 2dvh, 1rem);
   padding: 1.5rem;
   background: #5125a1;
   color: #fff;
@@ -19,10 +19,18 @@
   font-weight: 600;
 }
 
+.turn-countdown p {
+  margin: 0;
+}
+
 .countdown-value {
-  font-size: clamp(6rem, 30vw, 14rem);
+  font-size: clamp(4rem, min(30vw, 45dvh), 14rem);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
+}
+
+.countdown-value:focus-visible {
+  outline-color: #fff;
 }
 
 .countdown-number {

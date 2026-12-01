@@ -3,19 +3,21 @@
 ## Recommended pyramid
 
 ```text
-                  / E2E: 11 journeys \
-                 / 33 browser runs    \
+                  / E2E: feature journeys \
+                 / 4 viewport checks    \
                 /----------------------\
                / Components: 64 stories \
               / real DOM, interactions,   \
              / keyboard, focus and WCAG    \
             /------------------------------\
-           / Unit/controller: 221 scenarios \
+           / Unit/controller: 224 passing tests \
           / rules, boundaries, timers, storage\
          / and deterministic state transitions \
 ```
 
-These are the verified suite sizes after this refactor, not quotas. A story
+The original refactor was verified with 11 journeys across three browsers.
+Four responsive viewport checks and additional recovery scenarios now run on all
+three browsers as well. Counts are not quotas. A story
 without a play function still renders and receives an accessibility audit.
 Three E2E browser projects multiply executions, not distinct user journeys.
 Prefer the lowest layer that can reliably detect the regression; do not
@@ -45,7 +47,7 @@ already strong; the top of the pyramid unnecessarily repeated UI variants.
 | Standalone timer-expiry E2E                                              | Merged into active-turn reload/resilience coverage, including the global alert and dismissal                                      |
 
 Fifteen old E2E cases were removed or consolidated; three missing browser
-journeys were added. There are now **11 scenarios / 33 browser executions**:
+journeys were added. At that point there were **11 scenarios / 33 browser executions**:
 **52% fewer scheduled E2E executions**, while retaining Chromium, Firefox and
 WebKit for every remaining journey. This is not a benchmarked runtime guarantee.
 
@@ -78,7 +80,7 @@ boundary matrices were retained. No production behavior was changed.
 | Results         | Winner/tie calculation, per-round/cumulative totals, clean new-game state                                                      | Both winner variants, tie, semantic scoreboard and round details                                   | Full final-results transition, persistence and Play again                                                                |
 | Persistence     | Invalid/legacy shapes, duplicate history, quota/blocked access, safe in-memory operation                                       | Isolated in-memory providers, never the developer's localStorage                                   | Actual browser storage and reload, one representative corrupt record, resume navigation, native replacement confirmation |
 | Localization    | Catalog parity, interpolation, invalid preference and fallback, live state preservation                                        | Language selector mouse/keyboard, translated labels, document language and focus                   | Settings navigation, translated route title and selection persisting after reload                                        |
-| Accessibility   | Isolated policy/error branches when appropriate                                                                                | WCAG audits for every story, contrast, roles/names, keyboard navigation and focus                  | Preserve semantic locators and complete real navigation; do not repeat axe on every route/state combination              |
+| Accessibility   | Isolated policy/error branches when appropriate                                                                                | WCAG audits for every story, contrast, roles/names, keyboard navigation and focus                  | Representative real-page/overlay scans, keyboard/focus and dialog isolation; avoid every route/state combination         |
 
 Some overlap is deliberate: scoring is calculated exhaustively in units, rendered
 in a few component states, then wired through one E2E game. Browser download tests
@@ -107,15 +109,16 @@ These are explicit follow-ups, not claims that automated coverage is complete:
    announcements, browser/OS audio permissions, real alarm audibility, zoom or
    forced-colors usability. Audio API failures have unit coverage; periodically
    exercise these behaviors on target devices and assistive technologies.
-4. **Broader localized/overlay accessibility:** the current audits primarily
-   inspect English, settled component states. Spanish selection and translated
-   UI have behavioral tests, but not every Spanish state or open Material overlay
-   has an independent audit. Add states for concrete new localization risks,
-   not a blind locale-by-browser-by-story Cartesian product.
+4. **Broader localized/overlay accessibility:** representative Spanish and open
+   language-menu states now receive browser audits, but not every locale and
+   overlay is covered. See the [accessibility review](accessibility-review.md)
+   for the Firefox/Windows limitation. Add states for concrete new risks, not a
+   blind locale-by-browser-by-story Cartesian product.
 5. **Environment-specific persistence:** quota and denied-storage failures are
    covered deterministically with mocks, not every private-browsing/storage
-   policy. Multi-tab synchronization is not an implemented product contract;
-   define expected conflict behavior before inventing E2E expectations.
+   policy. The single-writer Web Lock and persistent-profile browser restart are
+   tested in all three browser projects; browser eviction and device loss remain
+   outside local storage's guarantees.
 
 No new line/branch coverage percentages were measured for this refactor. Historical
 coverage in [the earlier review](testing-review.md) is not evidence that every
@@ -142,7 +145,8 @@ No new packages or competing test runners are needed.
 
 [CI](../.github/workflows/ci.yml) runs quality, unit coverage and production build
 in parallel, then components and production-artifact E2E on full runs.
-The 11 browser-contract journeys run in Chromium, Firefox and WebKit with HTML
+The 11 browser-contract journeys and four mobile-layout checks run in Chromium,
+Firefox and WebKit with HTML
 reports and retained failure traces. See the [CI/CD guide](ci-cd.md) for the event
 matrix, diagnostics, enforced coverage floors and deployment/release boundaries.
 

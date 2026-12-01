@@ -10,7 +10,15 @@
         </p>
         <h2>{{ deck.builtIn ? ('decks.starterName' | translate) : deck.name }}</h2>
         <p>{{ 'common.characters' | translate: { count: deck.cards.length } }}</p>
-        <button mat-flat-button [disabled]="deck.cards.length < cardCount" (click)="select(deck)">
+        <button
+          mat-flat-button
+          [disabled]="deck.cards.length < cardCount"
+          [attr.aria-label]="
+            'selection.playLabel'
+              | translate: { name: deck.builtIn ? ('decks.starterName' | translate) : deck.name }
+          "
+          (click)="select(deck)"
+        >
           {{ 'selection.play' | translate }}
         </button>
         @if (deck.cards.length < cardCount) {

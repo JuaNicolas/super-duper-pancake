@@ -1,5 +1,5 @@
 <p class="eyebrow">{{ 'decks.eyebrow' | translate }}</p>
-<h1>{{ 'decks.title' | translate }}</h1>
+<h1 #heading tabindex="-1">{{ 'decks.title' | translate }}</h1>
 <p class="lead">{{ 'decks.lead' | translate: { count: cardCount } }}</p>
 @if (game.state()?.phase === 'deck-selection') {
   <a mat-stroked-button routerLink="/deck-selection">{{ 'decks.back' | translate }}</a>
@@ -13,12 +13,28 @@
         {{ (deck.builtIn ? 'decks.builtIn' : 'decks.custom') | translate }}
       </p>
       <div class="actions">
-        <button mat-button (click)="edit(deck)">
+        <button
+          mat-button
+          [attr.aria-label]="actionLabel(deck, deck.builtIn ? 'decks.copy' : 'decks.edit')"
+          (click)="edit(deck)"
+        >
           {{ (deck.builtIn ? 'decks.copy' : 'decks.edit') | translate }}
         </button>
-        <button mat-button (click)="export(deck)">{{ 'decks.export' | translate }}</button>
+        <button
+          mat-button
+          [attr.aria-label]="actionLabel(deck, 'decks.export')"
+          (click)="export(deck)"
+        >
+          {{ 'decks.export' | translate }}
+        </button>
         @if (!deck.builtIn) {
-          <button mat-button (click)="delete(deck)">{{ 'decks.delete' | translate }}</button>
+          <button
+            mat-button
+            [attr.aria-label]="actionLabel(deck, 'decks.delete')"
+            (click)="delete(deck)"
+          >
+            {{ 'decks.delete' | translate }}
+          </button>
         }
       </div>
     </div>

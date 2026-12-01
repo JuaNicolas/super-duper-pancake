@@ -27,7 +27,10 @@ describe('Game navigation', () => {
   ])('guards $path against missing or incompatible progress', ({ path, phase }) => {
     const state = vi.fn().mockReturnValue(null);
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: GameService, useValue: { state } }],
+      providers: [
+        provideRouter(routes),
+        { provide: GameService, useValue: { state, access: () => 'ready' } },
+      ],
     });
     const guard = routes.find((route) => route.path === path)!.canActivate![0] as CanActivateFn;
     const check = () =>

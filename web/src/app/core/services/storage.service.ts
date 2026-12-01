@@ -1,34 +1,74 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 export const MAX_STORAGE_CHARACTERS = 2_000_000;
 
 @Injectable({ providedIn: 'root' })
 export class StorageService {
+  private readonly failureValue = signal(false);
+  readonly failure = this.failureValue.asReadonly();
+
+  reportFailure(): void {
+    this.failureValue.set(true);
+  }
+
   read<T>(key: string): T | null {
     try {
-      const raw = globalThis.localStorage?.getItem(key);
-      if (!raw || raw.length > MAX_STORAGE_CHARACTERS) return null;
+      if (!globalThis.localStorage) {
+        this.failureValue.set(true);
+        return null;
+      }
+      const raw = globalThis.localStorage.getItem(key);
+      if (!raw) return null;
+      if (raw.length > MAX_STORAGE_CHARACTERS) {
+        this.failureValue.set(true);
+        return null;
+      }
       return JSON.parse(raw) as T;
     } catch {
+      this.failureValue.set(true);
       return null;
+    }
+  }
+
+  has(key: string): boolean {
+    try {
+      if (!globalThis.localStorage) {
+        this.failureValue.set(true);
+        return false;
+      }
+      return globalThis.localStorage.getItem(key) !== null;
+    } catch {
+      this.failureValue.set(true);
+      return false;
     }
   }
 
   write(key: string, value: unknown): void {
     try {
       const serialized = JSON.stringify(value);
-      if (serialized === undefined || serialized.length > MAX_STORAGE_CHARACTERS) return;
-      globalThis.localStorage?.setItem(key, serialized);
+      if (
+        serialized === undefined ||
+        serialized.length > MAX_STORAGE_CHARACTERS ||
+        !globalThis.localStorage
+      ) {
+        this.failureValue.set(true);
+        return;
+      }
+      globalThis.localStorage.setItem(key, serialized);
     } catch {
-      // Private browsing and full storage must not interrupt a live game.
+      this.failureValue.set(true);
     }
   }
 
   remove(key: string): void {
     try {
-      globalThis.localStorage?.removeItem(key);
+      if (!globalThis.localStorage) {
+        this.failureValue.set(true);
+        return;
+      }
+      globalThis.localStorage.removeItem(key);
     } catch {
-      // Storage can be disabled by the browser.
+      this.failureValue.set(true);
     }
   }
 }

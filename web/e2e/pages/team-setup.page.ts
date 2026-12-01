@@ -33,7 +33,7 @@ export class TeamSetupPage {
     await this.page
       .locator('mat-card')
       .filter({ has: this.page.getByRole('heading', { name: deckName, exact: true }) })
-      .getByRole('button', { name: 'Play this deck', exact: true })
+      .getByRole('button', { name: `Play this deck: ${deckName}`, exact: true })
       .click();
     await expect(this.page).toHaveURL(/\/gameplay$/);
   }

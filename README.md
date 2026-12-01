@@ -63,6 +63,28 @@ builders. These metrics cover represented test sources,
 not every untested route. See the [test-suite review](docs/testing-review.md)
 for the coverage assessment, added edge cases, factories, and future strategy.
 
+## Game recovery
+
+Game progress, scores, custom decks and the selected language are stored locally
+in the browser. Refresh or reopen the same browser profile and use **Resume saved
+game**. An active turn keeps its original deadline, so it can expire while the
+game is closed. If a backward device-clock change is detected during play or
+the saved turn's start is in the future on reload, the active turn restarts
+with a full timer while its cards and scores are retained. Offline clock
+changes cannot always be detected across a browser restart.
+
+Only one tab can use the application at a time; other tabs wait and resume
+automatically after the first closes. This requires the Web Locks API and a
+secure context (HTTPS or localhost). If storage is unavailable or full, the app
+warns that recent changes may not survive a refresh. Unreadable game and deck
+records are preserved instead of silently deleted; replacing an unreadable game
+requires confirmation.
+
+Browser storage is not a backup: clearing site data, private browsing, a lost
+profile or device, and browser eviction can permanently remove it. Games do not
+sync across profiles or devices. Incomplete team-setup form entries are not saved.
+Export custom decks for a portable backup.
+
 ## Internationalization
 
 English and Spanish are available from **Settings** in the main navigation.

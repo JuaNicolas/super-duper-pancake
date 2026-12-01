@@ -60,4 +60,22 @@
     min-height: clamp(240px, 38dvh, 360px);
     padding: 1.25rem;
   }
+  .character {
+    font-size: clamp(1.5rem, 7vw, 2rem);
+    line-height: 1.15;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .swipe-card {
+    min-height: 150px;
+    padding: 0.75rem 1.25rem;
+  }
+  .eyebrow,
+  .character {
+    margin: 0.25rem 0;
+  }
+  .character {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
 }

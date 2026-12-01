@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { CharacterCard, Deck, GameState, Team, TeamScore } from '../models/game.models';
 import { GAME_CARD_COUNT, ROUNDS, ROUND_RULES, TURN_DURATION_MS } from '../game-rules';
 import { shuffleCards } from '../utils/shuffle-cards';
@@ -10,6 +10,9 @@ import { validDeck, validTeams } from './validation';
 import { TranslationService } from '../i18n/translation.service';
 
 export const GAME_STORAGE_KEY = 'party-cards.game.v1';
+export const COORDINATE_GAME_TABS = new InjectionToken<boolean>('Coordinate game tabs', {
+  factory: () => false,
+});
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
@@ -17,8 +20,22 @@ export class GameService {
   private readonly storage = inject(StorageService);
   private readonly timer = inject(TimerService);
   private readonly turnSound = inject(TurnSoundService);
+  private readonly coordinateTabs = inject(COORDINATE_GAME_TABS);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly stateValue = signal<GameState | null>(null);
   readonly state = this.stateValue.asReadonly();
+  private readonly accessValue = signal<'waiting' | 'ready' | 'unavailable'>('waiting');
+  readonly access = this.accessValue.asReadonly();
+  private readonly invalidSaveValue = signal(false);
+  readonly invalidSave = this.invalidSaveValue.asReadonly();
+  private readonly clockRestartedValue = signal(false);
+  readonly clockRestarted = this.clockRestartedValue.asReadonly();
+  private releaseLock: (() => void) | null = null;
+  private lockAbort: AbortController | null = null;
+  private lockPending = false;
+  private reacquire = false;
+  private destroyed = false;
+  private accessWaiters: (() => void)[] = [];
   private readonly timeUpValue = signal(false);
   readonly timeUp = this.timeUpValue.asReadonly();
   readonly currentCard = computed<CharacterCard | null>(() => {
@@ -67,18 +84,129 @@ export class GameService {
   });
 
   constructor() {
-    const saved = this.storage.read<unknown>(GAME_STORAGE_KEY);
-    if (validGameState(saved)) {
-      this.stateValue.set(saved);
-      if (saved.turn) this.resumeTimer(saved.turn.id, saved.turn.endsAt);
-    } else if (saved !== null) {
-      this.storage.remove(GAME_STORAGE_KEY);
+    if (!this.coordinateTabs) {
+      this.restore();
+      this.setAccess('ready');
+      return;
+    }
+    const hide = () => {
+      this.timer.stop();
+      this.setAccess('waiting');
+      this.lockAbort?.abort();
+      this.releaseLock?.();
+    };
+    const show = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      if (this.lockPending) this.reacquire = true;
+      else this.acquireLock();
+    };
+    globalThis.addEventListener('pagehide', hide);
+    globalThis.addEventListener('pageshow', show);
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.lockAbort?.abort();
+      this.releaseLock?.();
+      globalThis.removeEventListener('pagehide', hide);
+      globalThis.removeEventListener('pageshow', show);
+    });
+    this.acquireLock();
+  }
+
+  private acquireLock(): void {
+    if (!globalThis.navigator?.locks) {
+      this.setAccess('unavailable');
+      return;
+    }
+    this.lockPending = true;
+    const controller = new AbortController();
+    this.lockAbort = controller;
+    void navigator.locks
+      .request('party-cards.game', { signal: controller.signal }, async () => {
+        if (this.destroyed) return;
+        this.restore();
+        this.setAccess('ready');
+        await new Promise<void>((resolve) => {
+          this.releaseLock = resolve;
+        });
+        this.releaseLock = null;
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) this.setAccess('unavailable');
+      })
+      .finally(() => {
+        this.lockAbort = null;
+        this.lockPending = false;
+        if (this.reacquire && !this.destroyed) {
+          this.reacquire = false;
+          this.acquireLock();
+        }
+      });
+  }
+
+  waitForAccess(): Promise<void> {
+    if (this.access() !== 'waiting') return Promise.resolve();
+    return new Promise((resolve) => this.accessWaiters.push(resolve));
+  }
+
+  private setAccess(access: 'waiting' | 'ready' | 'unavailable'): void {
+    this.accessValue.set(access);
+    if (access !== 'waiting') {
+      for (const resolve of this.accessWaiters.splice(0)) resolve();
     }
   }
 
-  newGame(): void {
+  private restore(): void {
+    const saved = this.storage.read<unknown>(GAME_STORAGE_KEY);
+    if (validGameState(saved)) {
+      this.invalidSaveValue.set(false);
+      const recovered = this.recoverClock(saved);
+      if (!recovered) return;
+      if (recovered.turn) this.resumeTimer(recovered.turn.id, recovered.turn.endsAt);
+    } else {
+      this.stateValue.set(null);
+      this.invalidSaveValue.set(saved !== null || this.storage.has(GAME_STORAGE_KEY));
+    }
+  }
+
+  private recoverClock(state: GameState, forceRestart = false): GameState | null {
+    const now = Date.now();
+    const lastEnd = state.turns.at(-1)?.endedAt ?? 0;
+    const shift = Math.max(0, lastEnd - now);
+    const restart = !!state.turn && (forceRestart || state.turn.startedAt > now);
+    if (shift && state.turns[0].startedAt < shift) {
+      this.invalidSaveValue.set(true);
+      this.stateValue.set(null);
+      return null;
+    }
+    const recovered =
+      shift || restart
+        ? {
+            ...state,
+            turns: state.turns.map((turn) => ({
+              ...turn,
+              startedAt: turn.startedAt - shift,
+              endsAt: turn.endsAt - shift,
+              endedAt: turn.endedAt! - shift,
+            })),
+            turn:
+              state.turn && restart
+                ? { ...state.turn, startedAt: now, endsAt: now + TURN_DURATION_MS }
+                : state.turn,
+          }
+        : state;
+    this.stateValue.set(recovered);
+    if (shift || restart) this.storage.write(GAME_STORAGE_KEY, recovered);
+    if (restart) this.clockRestartedValue.set(true);
+    return recovered;
+  }
+
+  newGame(replaceInvalid = false): void {
+    this.requireAccess();
+    if (this.invalidSave() && !replaceInvalid) throw this.translation.error('errors.invalidSave');
     this.timer.stop();
     this.dismissTimeUp();
+    this.dismissClockRestarted();
+    this.invalidSaveValue.set(false);
     this.commit({
       phase: 'setup',
       teams: [],
@@ -95,6 +223,7 @@ export class GameService {
   }
 
   setupTeams(teams: Team[]): void {
+    this.requireAccess();
     const state = this.requireState();
     if (!['setup', 'deck-selection'].includes(state.phase))
       throw this.translation.error('errors.changeTeams');
@@ -108,6 +237,7 @@ export class GameService {
   }
 
   startGame(deck: Deck): void {
+    this.requireAccess();
     const state = this.requireState();
     if (state.phase !== 'deck-selection') throw this.translation.error('errors.setupFirst');
     if (!validDeck(deck) || deck.cards.length < GAME_CARD_COUNT)
@@ -122,7 +252,9 @@ export class GameService {
   }
 
   startTurn(): void {
-    const state = this.requireState();
+    this.requireAccess();
+    const state = this.recoverClock(this.requireState());
+    if (!state) return;
     if (state.turn) {
       this.expireIfNeeded();
       return;
@@ -166,6 +298,7 @@ export class GameService {
   }
 
   correct(): void {
+    this.requireAccess();
     if (this.expireIfNeeded()) return;
     const state = this.requireActiveTurn();
     const id = state.currentCardId!;
@@ -181,6 +314,7 @@ export class GameService {
   }
 
   pass(): void {
+    this.requireAccess();
     if (this.expireIfNeeded()) return;
     const state = this.requireActiveTurn();
     if (!ROUND_RULES[state.round].canPass) throw this.translation.error('errors.pass');
@@ -195,6 +329,7 @@ export class GameService {
   }
 
   endTurn(): void {
+    this.requireAccess();
     const state = this.requireState();
     if (!state.turn) return;
     if (this.expireIfNeeded()) return;
@@ -205,7 +340,12 @@ export class GameService {
     this.timeUpValue.set(false);
   }
 
+  dismissClockRestarted(): void {
+    this.clockRestartedValue.set(false);
+  }
+
   nextRound(): void {
+    this.requireAccess();
     const state = this.requireState();
     const nextRound = ROUND_RULES[state.round].nextRound;
     if (state.phase !== 'round-summary' || nextRound === null)
@@ -221,10 +361,19 @@ export class GameService {
   }
 
   private resumeTimer(turnId: string, deadline: number): void {
-    this.timer.start(deadline, () => {
-      const state = this.state();
-      if (state?.turn?.id === turnId) this.finishTurn(state, true);
-    });
+    this.timer.start(
+      deadline,
+      () => {
+        const state = this.state();
+        if (state?.turn?.id === turnId) this.finishTurn(state, true);
+      },
+      () => {
+        const state = this.state();
+        if (state?.turn?.id !== turnId) return;
+        const recovered = this.recoverClock(state, true);
+        if (recovered?.turn) this.resumeTimer(turnId, recovered.turn.endsAt);
+      },
+    );
   }
 
   private expireIfNeeded(): boolean {
@@ -270,6 +419,10 @@ export class GameService {
     const state = this.state();
     if (!state) throw this.translation.error('errors.newGame');
     return state;
+  }
+
+  private requireAccess(): void {
+    if (this.access() !== 'ready') throw this.translation.error('errors.gameLocked');
   }
 
   private requireActiveTurn(): GameState {

@@ -4,7 +4,13 @@
 <form class="actions" (ngSubmit)="addPlayer()">
   <mat-form-field
     ><mat-label>{{ 'teams.playerName' | translate }}</mat-label
-    ><input matInput name="playerName" [(ngModel)]="playerName" maxlength="60" autocomplete="off"
+    ><input
+      #playerInput
+      matInput
+      name="playerName"
+      [(ngModel)]="playerName"
+      maxlength="60"
+      autocomplete="off"
   /></mat-form-field>
   <button mat-flat-button type="submit">{{ 'teams.add' | translate }}</button>
 </form>
@@ -34,6 +40,7 @@
   {{ 'teams.balance' | translate }}
 </button>
 <app-team-selector [teams]="teams()" [names]="teamNames" (playerMoved)="movePlayer($event)" />
+<p role="status" aria-atomic="true">{{ status() }}</p>
 @if (error()) {
   <p class="error" role="alert">{{ error() }}</p>
 }

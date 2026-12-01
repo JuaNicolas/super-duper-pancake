@@ -107,7 +107,6 @@ export function validGameState(value: unknown): value is GameState {
       typeof raw['startedAt'] !== 'number' ||
       !Number.isSafeInteger(raw['startedAt']) ||
       raw['startedAt'] < previousEnd ||
-      raw['startedAt'] > Date.now() ||
       typeof raw['endsAt'] !== 'number' ||
       raw['endsAt'] !== raw['startedAt'] + TURN_DURATION_MS ||
       !Array.isArray(raw['correctCardIds']) ||
@@ -136,8 +135,7 @@ export function validGameState(value: unknown): value is GameState {
         ? turn.endedAt !== undefined
         : !Number.isSafeInteger(turn.endedAt) ||
           turn.endedAt! < turn.startedAt ||
-          turn.endedAt! > turn.endsAt ||
-          turn.endedAt! > Date.now()
+          turn.endedAt! > turn.endsAt
     )
       return false;
     const roundScores = scored[turn.round - 1];

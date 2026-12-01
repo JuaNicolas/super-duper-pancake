@@ -60,6 +60,17 @@
 .score-details summary {
   cursor: pointer;
   font-weight: 600;
+  min-height: 44px;
+  padding-block: 0.75rem;
+}
+@media (max-width: 520px), (max-height: 500px) {
+  app-turn-timer {
+    display: flow-root;
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 3;
+    background: #f8f6ff;
+  }
 }
 @media (max-width: 520px) {
   .turn-footer {

@@ -1,4 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,11 +34,16 @@ import { TeamSelector } from '../../shared/team-selector/team-selector';
 export class TeamSetup {
   private readonly translation = inject(TranslationService);
   private readonly failure = translatedMessage();
+  private readonly notification = translatedMessage();
   private readonly game = inject(GameService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly playerInput = viewChild<ElementRef<HTMLInputElement>>('playerInput');
   readonly players = signal<Player[]>([]);
   readonly teams = signal<Team[]>([]);
   readonly error = this.failure.text;
+  readonly status = this.notification.text;
   playerName = '';
   teamNames = [
     this.translation.translate('teams.sunrise'),
@@ -40,6 +53,7 @@ export class TeamSetup {
   addPlayer(): void {
     const name = this.playerName.trim();
     if (!name || name.length > 60) {
+      this.notification.clear();
       this.failure.set('errors.playerName');
       return;
     }
@@ -47,11 +61,17 @@ export class TeamSetup {
     this.playerName = '';
     this.teams.set([]);
     this.failure.clear();
+    this.notification.set('teams.added', { name });
   }
 
   removePlayer(id: string): void {
+    const player = this.players().find((item) => item.id === id);
     this.players.update((players) => players.filter((player) => player.id !== id));
     this.teams.set([]);
+    if (player) {
+      this.notification.set('teams.removed', { name: player.name });
+      this.playerInput()?.nativeElement.focus();
+    }
   }
 
   balance(): void {
@@ -62,6 +82,7 @@ export class TeamSetup {
         players: this.players().filter((_, playerIndex) => playerIndex % 2 === index),
       })),
     );
+    this.notification.set('teams.balanced');
   }
 
   movePlayer(id: string): void {
@@ -75,6 +96,20 @@ export class TeamSetup {
         players:
           index === source ? team.players.filter((p) => p.id !== id) : [...team.players, player],
       })),
+    );
+    this.notification.set('teams.moved', {
+      name: player.name,
+      team: this.teamNames[1 - source] || teams[1 - source].name,
+    });
+    afterNextRender(
+      () => {
+        const buttons =
+          this.host.nativeElement.querySelectorAll<HTMLButtonElement>('[data-team-player-id]');
+        Array.from(buttons)
+          .find((button) => button.dataset['teamPlayerId'] === id)
+          ?.focus();
+      },
+      { injector: this.injector },
     );
   }
 
@@ -94,14 +129,13 @@ export class TeamSetup {
       return;
     }
     if (
-      this.game.state()?.phase !== 'setup' &&
-      this.game.state() &&
+      (this.game.invalidSave() || (this.game.state()?.phase !== 'setup' && this.game.state())) &&
       !window.confirm(this.translation.translate('teams.replace'))
     )
       return;
     try {
       if (!this.game.state() || !['setup', 'deck-selection'].includes(this.game.state()!.phase)) {
-        this.game.newGame();
+        this.game.newGame(this.game.invalidSave());
       }
       this.game.setupTeams(teams);
       void this.router.navigate(['/deck-selection']);

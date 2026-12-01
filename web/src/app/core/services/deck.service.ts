@@ -90,6 +90,7 @@ export class DeckService {
   private readonly storage = inject(StorageService);
   private readonly decksValue = signal<Deck[]>([structuredClone(BUILT_IN)]);
   readonly decks = this.decksValue.asReadonly();
+  private readonly invalidSavedDecks: boolean;
 
   constructor() {
     const saved = this.storage.read<unknown>(DECK_STORAGE_KEY);
@@ -100,12 +101,15 @@ export class DeckService {
       new Set(saved.map((deck) => deck.id)).size === saved.length
     ) {
       this.decksValue.set([structuredClone(BUILT_IN), ...saved]);
-    } else if (saved !== null) {
-      this.storage.remove(DECK_STORAGE_KEY);
+      this.invalidSavedDecks = false;
+    } else {
+      this.invalidSavedDecks = saved !== null || this.storage.has(DECK_STORAGE_KEY);
+      if (this.invalidSavedDecks) this.storage.reportFailure();
     }
   }
 
   save(deck: Deck): void {
+    if (this.invalidSavedDecks) throw this.translation.error('errors.savedDecks');
     if (!validDeck(deck)) throw this.translation.error('errors.invalidDeck');
     if (deck.builtIn || deck.id === BUILT_IN.id)
       throw this.translation.error('errors.builtInChange');
@@ -119,6 +123,7 @@ export class DeckService {
   }
 
   delete(id: string): void {
+    if (this.invalidSavedDecks) throw this.translation.error('errors.savedDecks');
     if (id === BUILT_IN.id) throw this.translation.error('errors.builtInDelete');
     this.decksValue.set(this.decksValue().filter((deck) => deck.id !== id));
     this.persist();
