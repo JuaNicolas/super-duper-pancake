@@ -46,13 +46,17 @@ ng test
 
 ## Running end-to-end tests
 
-For end-to-end (e2e) testing, run:
+Install the Playwright browsers and run the cross-browser E2E suite:
 
 ```bash
-ng e2e
+npm run e2e:install
+npm run e2e:typecheck
+npm run e2e
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+The suite covers Chromium, Firefox, and WebKit and manages its own development
+server. Use `npm run e2e:report` for the HTML report. See the
+[E2E guide](e2e/README.md) for fixtures, page objects, debugging, and CI integration.
 
 ## Additional Resources
 
