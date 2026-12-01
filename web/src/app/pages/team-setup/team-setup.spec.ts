@@ -111,7 +111,9 @@ describe('TeamSetup', () => {
     expect(choose.disabled).toBe(false);
     expect(element.querySelectorAll('.panel')).toHaveLength(2);
 
-    element.querySelector<HTMLButtonElement>('[aria-label="Move Player 1 to other team"]')!.click();
+    element
+      .querySelector<HTMLButtonElement>('[aria-label="Switch team: Move Player 1 to other team"]')!
+      .click();
     choose.click();
     fixture.detectChanges();
     expect(component.teams().map((team) => team.players.length)).toEqual([1, 3]);

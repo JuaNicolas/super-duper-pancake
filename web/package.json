@@ -14,7 +14,14 @@
     "e2e:ci": "playwright test --forbid-only",
     "e2e:install": "playwright install --with-deps chromium firefox webkit",
     "e2e:report": "playwright show-report",
-    "e2e:typecheck": "tsc --project e2e/tsconfig.json"
+    "e2e:typecheck": "tsc --project e2e/tsconfig.json",
+    "storybook": "storybook dev --port 6006 --disable-telemetry",
+    "storybook:build": "storybook build --disable-telemetry",
+    "storybook:test": "vitest run --config vitest.config.mts",
+    "storybook:test:watch": "vitest --config vitest.config.mts",
+    "storybook:typecheck": "tsc --project .storybook/tsconfig.json --noEmit",
+    "storybook:visual": "playwright test --config playwright.storybook.config.ts",
+    "storybook:visual:update": "npm run storybook:visual -- --update-snapshots"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
@@ -37,10 +44,18 @@
     "@angular/compiler-cli": "^22.3.0",
     "@playwright/test": "^1.58.0",
     "@types/node": "^22.0.0",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@analogjs/vite-plugin-angular": "^2.7.3",
+    "@storybook/addon-a11y": "^11.0.0",
+    "@storybook/addon-docs": "^11.0.0",
+    "@storybook/addon-vitest": "^11.0.0",
+    "@storybook/angular-vite": "^11.0.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "vitest": "^5.0.0"
+    "storybook": "^11.0.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
   }
 }

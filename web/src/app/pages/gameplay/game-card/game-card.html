@@ -1,0 +1,22 @@
+<div
+  class="swipe-card"
+  [class.dragging]="dragging()"
+  [class.snap-back]="snapBack()"
+  [class.swipe-correct]="dragX() >= 12"
+  [class.swipe-pass]="dragX() <= -12 && canPass()"
+  [class.swipe-unavailable]="dragX() <= -12 && !canPass()"
+  [style.transform]="transform()"
+>
+  @if (feedback()) {
+    <span class="swipe-feedback" aria-hidden="true">{{ feedback() }}</span>
+  }
+  <p class="eyebrow">{{ 'game.lookAway' | translate }}</p>
+  @if (revealed() && card(); as character) {
+    <h2 #heading class="character" tabindex="-1">{{ character.name }}</h2>
+    <p class="swipe-hint">
+      {{ (canPass() ? 'game.swipeBoth' : 'game.swipeRight') | translate }}
+    </p>
+  } @else {
+    <p class="muted">{{ 'game.handoff' | translate }}</p>
+  }
+</div>

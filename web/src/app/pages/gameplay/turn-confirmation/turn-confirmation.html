@@ -1,0 +1,32 @@
+<mat-card class="handoff-card" appearance="outlined">
+  <mat-card-content>
+    <h1 #heading id="handoff-title" tabindex="-1">{{ 'game.handoff' | translate }}</h1>
+    <dl class="handoff-players">
+      <div>
+        <dt>{{ 'game.team' | translate }}</dt>
+        <dd>{{ team() }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'game.giver' | translate }}</dt>
+        <dd>{{ player() }}</dd>
+      </div>
+    </dl>
+    <p>{{ roundRules[round()].handoff | translate }}</p>
+    <p id="handoff-clock" class="muted">
+      {{ 'game.prepare' | translate: { seconds: duration } }}
+    </p>
+    <button
+      mat-flat-button
+      class="start-turn"
+      type="button"
+      aria-describedby="handoff-clock"
+      [disabled]="disabled()"
+      (click)="confirmed.emit()"
+    >
+      {{ 'game.start' | translate }}
+    </button>
+    <p class="muted">
+      {{ 'game.remaining' | translate: { remaining: remaining(), count: cardCount } }}
+    </p>
+  </mat-card-content>
+</mat-card>

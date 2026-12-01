@@ -58,6 +58,20 @@ The suite covers Chromium, Firefox, and WebKit and manages its own development
 server. Use `npm run e2e:report` for the HTML report. See the
 [E2E guide](e2e/README.md) for fixtures, page objects, debugging, and CI integration.
 
+## Storybook and component testing
+
+```sh
+npm run storybook
+npm run storybook:typecheck
+npm run storybook:build
+npm run storybook:test
+```
+
+Install Chromium with `npx playwright install --with-deps chromium` before browser
+component tests. See the [component testing guide](../docs/component-testing.md)
+for the state inventory, interaction/accessibility testing, visual baselines and
+how to develop new stories.
+
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

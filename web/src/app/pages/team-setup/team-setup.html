@@ -33,28 +33,7 @@
 <button mat-stroked-button [disabled]="players().length < 4" (click)="balance()">
   {{ 'teams.balance' | translate }}
 </button>
-<section class="grid two">
-  @for (team of teams(); track team.id; let i = $index) {
-    <div class="panel">
-      <h2>{{ teamNames[i] || team.name }}</h2>
-      <p>{{ 'teams.players' | translate: { count: team.players.length } }}</p>
-      <ul class="player-list">
-        @for (player of team.players; track player.id) {
-          <li>
-            {{ player.name }}
-            <button
-              mat-button
-              (click)="movePlayer(player.id)"
-              [attr.aria-label]="'teams.moveLabel' | translate: { name: player.name }"
-            >
-              {{ 'teams.move' | translate }}
-            </button>
-          </li>
-        }
-      </ul>
-    </div>
-  }
-</section>
+<app-team-selector [teams]="teams()" [names]="teamNames" (playerMoved)="movePlayer($event)" />
 @if (error()) {
   <p class="error" role="alert">{{ error() }}</p>
 }

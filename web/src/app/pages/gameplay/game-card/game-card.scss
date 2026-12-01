@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+.swipe-card {
+  position: relative;
+  min-height: 270px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  background: linear-gradient(145deg, #fff, #eee5ff);
+  border: 1px solid #e2ddef;
+  border-radius: 24px;
+  box-shadow: 0 12px 30px rgb(81 37 161 / 10%);
+  touch-action: pan-y;
+  user-select: none;
+}
+.snap-back:not(.dragging) {
+  transition: transform 180ms ease-out;
+}
+.swipe-correct {
+  border-color: #278249;
+}
+.swipe-pass {
+  border-color: #a45b00;
+}
+.swipe-unavailable {
+  border-color: #8c1426;
+}
+.swipe-feedback {
+  position: absolute;
+  top: 3.5rem;
+  padding: 0.4rem 0.8rem;
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #278249;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.swipe-pass .swipe-feedback {
+  color: #8b4d00;
+}
+.swipe-unavailable .swipe-feedback {
+  color: #8c1426;
+}
+.character {
+  margin: 1rem 0;
+}
+.swipe-hint {
+  color: #625c73;
+  font-size: 0.9rem;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .swipe-card {
+    min-height: clamp(240px, 38dvh, 360px);
+    padding: 1.25rem;
+  }
+}

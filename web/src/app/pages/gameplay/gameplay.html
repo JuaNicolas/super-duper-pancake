@@ -12,17 +12,7 @@
       </div>
       <a mat-button routerLink="/rules">{{ 'common.rules' | translate }}</a>
     </div>
-    <div class="turn-timer">
-      <span>{{ 'game.timeLeft' | translate }}</span>
-      <strong role="timer" [attr.aria-label]="'game.secondsLabel' | translate">{{
-        'game.seconds' | translate: { seconds: timer.remaining() }
-      }}</strong>
-      <mat-progress-bar
-        mode="determinate"
-        [value]="(timer.remaining() / turnDurationSeconds) * 100"
-        [attr.aria-label]="'game.timerLabel' | translate"
-      />
-    </div>
+    <app-turn-timer [seconds]="timer.remaining()" />
     @if (turnSound.status() !== 'ready') {
       <div class="sound-notice">
         @if (turnSound.status() === 'unavailable') {
@@ -39,32 +29,19 @@
     }
     <section class="active-play" [attr.aria-label]="'game.currentCard' | translate">
       <div class="swipe-stage">
-        <div
-          class="swipe-card"
-          [class.dragging]="dragging()"
-          [class.snap-back]="snapBack()"
-          [class.swipe-correct]="dragX() >= 12"
-          [class.swipe-pass]="dragX() <= -12 && game.canPass()"
-          [class.swipe-unavailable]="dragX() <= -12 && !game.canPass()"
-          [style.transform]="cardTransform()"
+        <app-game-card
+          [card]="game.currentCard()"
+          [dragging]="dragging()"
+          [snapBack]="snapBack()"
+          [dragX]="dragX()"
+          [canPass]="game.canPass()"
+          [feedback]="swipeFeedback()"
+          [transform]="cardTransform()"
           (touchstart)="startSwipe($event)"
           (touchmove)="moveSwipe($event)"
           (touchend)="endSwipe($event)"
           (touchcancel)="cancelSwipe()"
-        >
-          @if (swipeFeedback()) {
-            <span class="swipe-feedback" aria-hidden="true">{{ swipeFeedback() }}</span>
-          }
-          <p class="eyebrow">{{ 'game.lookAway' | translate }}</p>
-          <h2 #cardHeading class="character" tabindex="-1">{{ game.currentCard()?.name }}</h2>
-          <p class="swipe-hint">
-            @if (!roundRules[state.round].canPass) {
-              {{ 'game.swipeRight' | translate }}
-            } @else {
-              {{ 'game.swipeBoth' | translate }}
-            }
-          </p>
-        </div>
+        />
       </div>
       <div class="turn-actions">
         <button mat-stroked-button [disabled]="!game.canPass()" (click)="game.pass()">
@@ -100,42 +77,13 @@
         </p>
         <a mat-button routerLink="/rules">{{ 'game.roundRules' | translate }}</a>
       </div>
-      <mat-card class="handoff-card" appearance="outlined">
-        <mat-card-content>
-          <h1 #handoffHeading id="handoff-title" tabindex="-1">
-            {{ 'game.handoff' | translate }}
-          </h1>
-          <dl class="handoff-players">
-            <div>
-              <dt>{{ 'game.team' | translate }}</dt>
-              <dd>{{ game.activeTeam()?.name }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'game.giver' | translate }}</dt>
-              <dd>{{ game.activePlayer()?.name }}</dd>
-            </div>
-          </dl>
-          <p>{{ roundRules[state.round].handoff | translate }}</p>
-          <p id="handoff-clock" class="muted">
-            {{ 'game.prepare' | translate: { seconds: turnDurationSeconds } }}
-          </p>
-          <button
-            mat-flat-button
-            class="start-turn"
-            type="button"
-            aria-describedby="handoff-clock"
-            (click)="startTurn()"
-          >
-            {{ 'game.start' | translate }}
-          </button>
-          <p class="muted">
-            {{
-              'game.remaining'
-                | translate: { remaining: state.remainingCardIds.length, count: cardCount }
-            }}
-          </p>
-        </mat-card-content>
-      </mat-card>
+      <app-turn-confirmation
+        [team]="game.activeTeam()?.name ?? ''"
+        [player]="game.activePlayer()?.name ?? ''"
+        [round]="state.round"
+        [remaining]="state.remainingCardIds.length"
+        (confirmed)="startTurn()"
+      />
       <details class="score-details panel">
         <summary>{{ 'game.scores' | translate }}</summary>
         <app-scoreboard [scores]="game.scores()" />

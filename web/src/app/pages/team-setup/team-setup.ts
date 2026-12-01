@@ -8,9 +8,17 @@ import { GameService } from '../../core/services/game.service';
 import { Player, Team } from '../../core/models/game.models';
 import { translatedMessage, TranslationService } from '../../core/i18n/translation.service';
 import { TranslatePipe } from '../../shared/translate.pipe';
+import { TeamSelector } from '../../shared/team-selector/team-selector';
 
 @Component({
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, TranslatePipe],
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    TranslatePipe,
+    TeamSelector,
+  ],
   selector: 'app-team-setup',
   styleUrl: './team-setup.scss',
   templateUrl: './team-setup.html',

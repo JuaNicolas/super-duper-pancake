@@ -38,9 +38,14 @@ yarn-error.log
 testem.log
 /typings
 __screenshots__/
+!/component-tests/__screenshots__/
 /playwright-report/
 /test-results/
 /blob-report/
+/storybook-static/
+/.storybook/.cache/
+/storybook-report/
+/storybook-test-results/
 
 # System files
 .DS_Store
