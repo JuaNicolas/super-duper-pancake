@@ -33,6 +33,11 @@ npx prettier --check "src/**/*.{ts,html,scss,json}"
 There is no separate ESLint configuration. Tests use the Angular CLI's Vitest
 runner.
 
+Playwright covers the complete game experience on Chromium, Firefox, and WebKit.
+From `web`, run `npm run e2e:install`, `npm run e2e:typecheck`, then `npm run e2e`.
+See the [E2E guide](web/e2e/README.md) for architecture, HTML reports, failure traces,
+feature coverage, and the included GitHub Actions workflow.
+
 `test:coverage` generates HTML and JSON summaries in `web/coverage/party-cards`
 and excludes test-only builders. These metrics cover represented test sources,
 not every untested route. See the [test-suite review](docs/testing-review.md)
