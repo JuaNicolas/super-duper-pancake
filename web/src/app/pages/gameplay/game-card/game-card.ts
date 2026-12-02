@@ -22,4 +22,13 @@ export class GameCard {
   constructor() {
     effect(() => this.heading()?.nativeElement.focus());
   }
+
+  keepHeadingVisible(event: FocusEvent): void {
+    const heading = event.currentTarget;
+    if (!(heading instanceof HTMLElement)) return;
+    const margin = parseFloat(getComputedStyle(heading).scrollMarginBlockStart);
+    if (heading.getBoundingClientRect().top < margin) {
+      heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }
 }

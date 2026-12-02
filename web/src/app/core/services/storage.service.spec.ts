@@ -38,6 +38,7 @@ describe('StorageService', () => {
   });
 
   it('handles blocked access and quota errors without breaking the game', () => {
+    const failingStorage = new StorageService();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
@@ -47,9 +48,10 @@ describe('StorageService', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(storage.read('test')).toBeNull();
-    expect(() => storage.write('test', {})).not.toThrow();
-    expect(() => storage.remove('test')).not.toThrow();
+    expect(failingStorage.read('test')).toBeNull();
+    expect(() => failingStorage.write('test', {})).not.toThrow();
+    expect(() => failingStorage.remove('test')).not.toThrow();
+    expect(failingStorage.failure()).toBe(true);
   });
 
   it('permits in-memory operation when the browser has no localStorage API', () => {

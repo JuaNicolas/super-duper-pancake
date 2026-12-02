@@ -88,11 +88,15 @@ describe('DeckService', () => {
     expect(Object.prototype).not.toHaveProperty('polluted');
   });
 
-  it('discards invalid stored decks and never lets storage replace the built-in deck', () => {
+  it('preserves invalid stored decks and prevents replacing them', () => {
     const storage = TestBed.inject(StorageService);
-    storage.write(DECK_STORAGE_KEY, [{ ...deck, id: service.decks()[0].id }]);
-    expect(TestBed.runInInjectionContext(() => new DeckService()).decks()).toHaveLength(1);
-    expect(storage.read(DECK_STORAGE_KEY)).toBeNull();
+    const saved = [{ ...deck, id: service.decks()[0].id }];
+    storage.write(DECK_STORAGE_KEY, saved);
+    const restored = TestBed.runInInjectionContext(() => new DeckService());
+    expect(restored.decks()).toHaveLength(1);
+    expect(storage.read(DECK_STORAGE_KEY)).toEqual(saved);
+    expect(() => restored.save(deck)).toThrow();
+    expect(() => restored.delete(deck.id)).toThrow();
   });
 
   it('bounds the number of custom decks while allowing updates at capacity', () => {
@@ -175,7 +179,7 @@ describe('DeckService', () => {
       reason: 'too many custom decks',
       stored: Array.from({ length: 51 }, (_, index) => ({ ...deck, id: `stored-${index}` })),
     },
-  ])('discards stored collections containing $reason', ({ stored }) => {
+  ])('preserves stored collections containing $reason', ({ stored }) => {
     const storage = TestBed.inject(StorageService);
     storage.write(DECK_STORAGE_KEY, stored);
 
@@ -183,7 +187,7 @@ describe('DeckService', () => {
 
     expect(restored.decks()).toHaveLength(1);
     expect(restored.decks()[0].builtIn).toBe(true);
-    expect(storage.read(DECK_STORAGE_KEY)).toBeNull();
+    expect(storage.read(DECK_STORAGE_KEY)).toEqual(stored);
   });
 
   it('keeps a draft usable in memory when the browser refuses writes', () => {

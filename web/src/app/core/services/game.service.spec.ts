@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { vi } from 'vitest';
 import { CharacterCard, Deck, GameState } from '../models/game.models';
 import { GAME_STORAGE_KEY, GameService } from './game.service';
 import { StorageService } from './storage.service';
 import { TimerService } from './timer.service';
 import { TurnSoundService } from './turn-sound.service';
-import { TURN_DURATION_MS } from '../game-rules';
-import { provideTranslations } from '../i18n/translation.service';
+import { ROUND_RULES, TURN_DURATION_MS } from '../game-rules';
+import { provideTranslations, TranslationService } from '../i18n/translation.service';
 import {
   completeRound,
   createDeck,
@@ -52,6 +53,145 @@ describe('GameService', () => {
   function finishRound(): void {
     completeRound(game);
   }
+
+  describe('documented rule and recovery defects', () => {
+    // Convert each expected failure to a normal test when its behavior is fixed or deliberately changed.
+    it.fails.each([2, 3] as const)(
+      'keeps a passed card out of the current turn in round %i',
+      (round) => {
+        ready();
+        finishRound();
+        game.nextRound();
+        if (round === 3) {
+          finishRound();
+          game.nextRound();
+        }
+        game.startTurn();
+        const passed = game.currentCard()!.id;
+        game.pass();
+        for (let index = 0; index < 49; index++) game.correct();
+
+        expect(game.state()!.turn).toBeNull();
+        expect(game.state()!.remainingCardIds).toEqual([passed]);
+        expect(game.state()!.turns.at(-1)!.correctCardIds).not.toContain(passed);
+      },
+    );
+
+    it.fails.each([
+      { language: 'en', round: 2, pattern: /(?:one|single) (?:guess|answer)/i },
+      { language: 'en', round: 3, pattern: /(?:one|single) (?:guess|answer)/i },
+      { language: 'es', round: 2, pattern: /(?:una|un) (?:sola? )?(?:respuesta|intento)/i },
+      { language: 'es', round: 3, pattern: /(?:una|un) (?:sola? )?(?:respuesta|intento)/i },
+    ] as const)(
+      'explains the single-guess rule in $language for round $round',
+      ({ language, round, pattern }) => {
+        const translation = TestBed.inject(TranslationService);
+        translation.setLanguage(language);
+
+        expect(translation.translate(ROUND_RULES[round].description)).toMatch(pattern);
+      },
+    );
+
+    it.fails('ends the turn when its only available card is passed', () => {
+      ready();
+      finishRound();
+      game.nextRound();
+      game.startTurn();
+      for (let index = 0; index < 49; index++) game.correct();
+      const lastCard = game.currentCard()!.id;
+
+      game.pass();
+
+      expect(game.state()!.turn).toBeNull();
+      expect(game.state()!.remainingCardIds).toEqual([lastCard]);
+      expect(game.activeTeam()!.id).toBe('A');
+      expect(timer.running()).toBe(false);
+    });
+
+    it.fails('continues the current card after a round-one timeout under official rules', () => {
+      ready();
+      game.startTurn();
+      const unfinished = game.currentCard()!.id;
+      vi.advanceTimersByTime(TURN_DURATION_MS);
+
+      game.startTurn();
+
+      expect(game.currentCard()!.id).toBe(unfinished);
+    });
+
+    it('restarts an active turn without losing progress after the device clock moves backwards', () => {
+      ready();
+      game.startTurn();
+      game.correct();
+      const saved = structuredClone(game.state());
+      timer.stop();
+      vi.setSystemTime(TEST_NOW - 1000);
+
+      game = reload();
+
+      expect(game.state()!.turn!.correctCardIds).toEqual(saved!.turn!.correctCardIds);
+      expect(game.state()!.remainingCardIds).toEqual(saved!.remainingCardIds);
+      expect(game.state()!.turn!.startedAt).toBe(Date.now());
+      expect(game.state()!.turn!.endsAt).toBe(Date.now() + TURN_DURATION_MS);
+      expect(timer.remaining()).toBe(60);
+      expect(game.clockRestarted()).toBe(true);
+      expect(storage.read(GAME_STORAGE_KEY)).toEqual(game.state());
+    });
+
+    it('restarts the timer when the clock moves backwards during live play', () => {
+      ready();
+      game.startTurn();
+      game.correct();
+      vi.advanceTimersByTime(10_000);
+      vi.setSystemTime(TEST_NOW + 5000);
+      vi.advanceTimersByTime(100);
+
+      expect(game.clockRestarted()).toBe(true);
+      expect(timer.remaining()).toBe(60);
+      expect(game.scores()[0].total).toBe(1);
+      expect(storage.read(GAME_STORAGE_KEY)).toEqual(game.state());
+      timer.stop();
+      expect(reload().state()).toEqual(game.state());
+    });
+
+    it('rebases completed turns when the clock moves backwards between turns', () => {
+      ready();
+      game.startTurn();
+      game.correct();
+      vi.advanceTimersByTime(10_000);
+      game.endTurn();
+      vi.setSystemTime(TEST_NOW + 5000);
+      game.startTurn();
+      const saved = structuredClone(game.state());
+      timer.stop();
+
+      expect(reload().state()).toEqual(saved);
+      expect(game.scores()[0].total).toBe(1);
+    });
+
+    it.fails('does not overwrite a newer turn with stale state from another tab', () => {
+      ready();
+      game.startTurn();
+      const otherTab = createEnvironmentInjector(
+        [GameService, TimerService, StorageService],
+        TestBed.inject(EnvironmentInjector),
+      );
+      try {
+        const staleGame = otherTab.get(GameService);
+        const firstCard = game.currentCard()!.id;
+        game.correct();
+        game.correct();
+        const newer = structuredClone(game.state());
+
+        staleGame.correct();
+
+        expect(storage.read(GAME_STORAGE_KEY)).toEqual(newer);
+        expect(game.state()!.turn!.correctCardIds[0]).toBe(firstCard);
+      } finally {
+        otherTab.destroy();
+      }
+    });
+  });
 
   it('validates balanced, nonempty teams and requires 50 unique cards', () => {
     game.newGame();
@@ -460,7 +600,7 @@ describe('GameService', () => {
     ready();
     storage.write(GAME_STORAGE_KEY, { ...game.state(), lastDisplayedCardId: id });
     expect(reload().state()).toBeNull();
-    expect(storage.read(GAME_STORAGE_KEY)).toBeNull();
+    expect(storage.read(GAME_STORAGE_KEY)).toEqual({ ...game.state(), lastDisplayedCardId: id });
   });
 
   it.each([
@@ -536,7 +676,7 @@ describe('GameService', () => {
         state.turn!.endedAt = Date.now();
       },
     },
-  ])('discards inconsistent restored states: $reason', ({ corrupt }) => {
+  ])('preserves inconsistent restored states for recovery: $reason', ({ corrupt }) => {
     ready();
     game.startTurn();
     const saved = structuredClone(game.state()!);
@@ -544,7 +684,7 @@ describe('GameService', () => {
     storage.write(GAME_STORAGE_KEY, saved);
     timer.stop();
     expect(reload().state()).toBeNull();
-    expect(storage.read(GAME_STORAGE_KEY)).toBeNull();
+    expect(storage.read(GAME_STORAGE_KEY)).toEqual(saved);
   });
 
   it('rejects duplicate scoring and invalid history rotations on restore', () => {
@@ -796,7 +936,7 @@ describe('GameService', () => {
           state.activeTeamIndex = 1;
         },
       },
-    ])('discards $reason and can start a clean game', ({ corrupt }) => {
+    ])('preserves $reason and requires confirmation before replacing it', ({ corrupt }) => {
       ready();
       for (let index = 0; index < 2; index++) {
         game.startTurn();
@@ -813,8 +953,11 @@ describe('GameService', () => {
       game = reload();
 
       expect(game.state()).toBeNull();
-      expect(storage.read(GAME_STORAGE_KEY)).toBeNull();
+      expect(storage.read(GAME_STORAGE_KEY)).toEqual(saved);
       expect(timer.running()).toBe(false);
+      expect(game.invalidSave()).toBe(true);
+      expect(() => game.newGame()).toThrow();
+      game.newGame(true);
       ready();
       game.startTurn();
       expect(game.activePlayer()!.id).toBe('A1');
@@ -826,6 +969,9 @@ describe('GameService', () => {
 
       game = reload();
       expect(game.state()).toBeNull();
+      expect(game.invalidSave()).toBe(true);
+      expect(localStorage.getItem(GAME_STORAGE_KEY)).toBe('{broken');
+      game.newGame(true);
       ready();
 
       expect(storage.read(GAME_STORAGE_KEY)).toEqual(game.state());

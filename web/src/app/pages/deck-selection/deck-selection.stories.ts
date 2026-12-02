@@ -30,7 +30,9 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Party classics' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Play this deck' })).toBeEnabled();
+    await expect(
+      canvas.getByRole('button', { name: 'Play this deck: Party classics' }),
+    ).toBeEnabled();
   },
 };
 export const InsufficientCards: Story = {
@@ -40,7 +42,9 @@ export const InsufficientCards: Story = {
     const card = canvas
       .getByRole('heading', { name: 'Test deck' })
       .closest<HTMLElement>('mat-card');
-    await expect(within(card!).getByRole('button', { name: 'Play this deck' })).toBeDisabled();
+    await expect(
+      within(card!).getByRole('button', { name: 'Play this deck: Test deck' }),
+    ).toBeDisabled();
     await expect(within(card!).getByText('Add 1 more characters to play.')).toBeVisible();
   },
 };
@@ -48,7 +52,7 @@ export const Error: Story = {
   decorators: [withGame(createGameState())],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Play this deck' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Play this deck: Party classics' }));
     await expect(canvas.getByRole('alert')).toHaveTextContent('Set up your teams first.');
   },
 };

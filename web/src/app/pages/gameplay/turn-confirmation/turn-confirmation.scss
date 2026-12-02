@@ -4,8 +4,13 @@
   overflow-wrap: anywhere;
 }
 h1 {
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-size: 1.75rem;
   line-height: 1.2;
+}
+@media (min-width: 800px) {
+  h1 {
+    font-size: 2.5rem;
+  }
 }
 .handoff-players {
   display: grid;

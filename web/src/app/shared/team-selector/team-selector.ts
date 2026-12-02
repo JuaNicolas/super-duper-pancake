@@ -20,6 +20,7 @@ import { TranslatePipe } from '../translate.pipe';
                   mat-button
                   (click)="playerMoved.emit(player.id)"
                   [attr.aria-label]="'teams.moveLabel' | translate: { name: player.name }"
+                  [attr.data-team-player-id]="player.id"
                 >
                   {{ 'teams.move' | translate }}
                 </button>

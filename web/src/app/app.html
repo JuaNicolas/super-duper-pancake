@@ -1,33 +1,59 @@
-<a class="skip-link" href="#main">{{ 'app.skip' | translate }}</a>
-@if (game.timeUp()) {
-  <div class="time-up" role="alert">
-    <div>
-      <strong>{{ 'app.timeUp' | translate }}</strong>
-      <span>{{ 'app.turnEnded' | translate }}</span>
-      @if (!turnSound.lastPlaySucceeded()) {
-        <span>{{ 'app.soundUnavailable' | translate }}</span>
-      }
-    </div>
-    <button mat-stroked-button type="button" (click)="game.dismissTimeUp()">
-      {{ 'common.dismiss' | translate }}
-    </button>
+<a class="skip-link" href="#main" tabindex="0" [inert]="countdown.active()">{{
+  'app.skip' | translate
+}}</a>
+@if (game.access() !== 'ready') {
+  <div class="recovery-notice" role="status" [inert]="countdown.active()">
+    {{ (game.access() === 'waiting' ? 'app.waitingForGame' : 'app.lockUnavailable') | translate }}
   </div>
+} @else {
+  @if (storage.failure()) {
+    <div class="recovery-notice" role="alert" [inert]="countdown.active()">
+      {{ 'app.storageFailure' | translate }}
+    </div>
+  }
+  @if (game.invalidSave()) {
+    <div class="recovery-notice" role="alert" [inert]="countdown.active()">
+      {{ 'app.invalidSave' | translate }}
+    </div>
+  }
+  @if (game.clockRestarted()) {
+    <div class="recovery-notice" role="status" [inert]="countdown.active()">
+      {{ 'app.clockRestarted' | translate }}
+      <button mat-button type="button" (click)="game.dismissClockRestarted()">
+        {{ 'common.dismiss' | translate }}
+      </button>
+    </div>
+  }
+  @if (game.timeUp()) {
+    <div class="time-up" role="alert" [inert]="countdown.active()">
+      <div>
+        <strong>{{ 'app.timeUp' | translate }}</strong>
+        <span>{{ 'app.turnEnded' | translate }}</span>
+        @if (!turnSound.lastPlaySucceeded()) {
+          <span>{{ 'app.soundUnavailable' | translate }}</span>
+        }
+      </div>
+      <button mat-stroked-button type="button" (click)="game.dismissTimeUp()">
+        {{ 'common.dismiss' | translate }}
+      </button>
+    </div>
+  }
+  <mat-toolbar [inert]="countdown.active()">
+    <a class="brand" routerLink="/"
+      >{{ 'app.brand' | translate }} <span>{{ 'app.tagline' | translate }}</span></a
+    >
+    <nav [attr.aria-label]="'app.navigation' | translate">
+      <a mat-button routerLink="/decks" routerLinkActive="selected">{{
+        'common.decks' | translate
+      }}</a>
+      <a mat-button routerLink="/rules" routerLinkActive="selected">{{
+        'common.rules' | translate
+      }}</a>
+      <a mat-button routerLink="/settings" routerLinkActive="selected">{{
+        'common.settings' | translate
+      }}</a>
+    </nav>
+  </mat-toolbar>
+  <main #main id="main" tabindex="-1"><router-outlet (activate)="routeActivated()" /></main>
+  <footer [inert]="countdown.active()">{{ 'app.footer' | translate }}</footer>
 }
-<mat-toolbar>
-  <a class="brand" routerLink="/"
-    >{{ 'app.brand' | translate }} <span>{{ 'app.tagline' | translate }}</span></a
-  >
-  <nav [attr.aria-label]="'app.navigation' | translate">
-    <a mat-button routerLink="/decks" routerLinkActive="selected">{{
-      'common.decks' | translate
-    }}</a>
-    <a mat-button routerLink="/rules" routerLinkActive="selected">{{
-      'common.rules' | translate
-    }}</a>
-    <a mat-button routerLink="/settings" routerLinkActive="selected">{{
-      'common.settings' | translate
-    }}</a>
-  </nav>
-</mat-toolbar>
-<main id="main" tabindex="-1"><router-outlet /></main>
-<footer>{{ 'app.footer' | translate }}</footer>

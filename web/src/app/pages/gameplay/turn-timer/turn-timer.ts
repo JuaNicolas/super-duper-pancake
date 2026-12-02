@@ -42,6 +42,16 @@ import { TranslatePipe } from '../../../shared/translate.pipe';
       grid-column: 1 / -1;
       border-radius: 1rem;
     }
+    @media (max-width: 520px), (max-height: 500px) {
+      .turn-timer {
+        gap: 0.125rem;
+        margin: 0;
+        padding: 0.375rem 0;
+      }
+      strong {
+        font-size: 1.35rem;
+      }
+    }
   `,
 })
 export class TurnTimer {

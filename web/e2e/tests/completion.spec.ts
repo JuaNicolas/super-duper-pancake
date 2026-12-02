@@ -18,7 +18,15 @@ test('plays all three rounds through the UI, determines the winner and starts af
     await game.guessCards(50);
     if (round < 3) {
       await expect(page.getByRole('heading', { name: `Round ${round} complete!` })).toBeVisible();
+      const completedRound = await readGame(page);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: `Round ${round} complete!` })).toBeVisible();
+      expect(await readGame(page)).toEqual(completedRound);
       await game.nextRound();
+      const nextRound = await readGame(page);
+      await page.reload();
+      await expect(game.handoff).toBeVisible();
+      expect(await readGame(page)).toEqual(nextRound);
     }
   }
   await expect(page).toHaveURL(/\/final-results$/);

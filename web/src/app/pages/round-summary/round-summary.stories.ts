@@ -24,6 +24,9 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Round 1 complete!' })).toHaveFocus();
     await expect(canvas.getByText('Cards guessed: 0')).toBeVisible();
+    await expect(
+      canvas.getByText('Cards guessed: 50', { exact: true }).getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
     await userEvent.click(canvas.getByText('Cards guessed: 50', { exact: true }));
     await expect(
       canvas.getByRole('list', { name: 'Cards guessed by Team A' }).children,

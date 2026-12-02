@@ -14,7 +14,10 @@ test('creates and edits a custom deck, plays it, then deletes the source without
   await decks.goto();
   await decks.create(deck);
   await page.reload();
-  await decks.panel(deck.name).getByRole('button', { name: 'Edit', exact: true }).click();
+  await decks
+    .panel(deck.name)
+    .getByRole('button', { name: `Edit: ${deck.name}`, exact: true })
+    .click();
   await expect(decks.characters).toHaveValue(deck.cards.map((card) => card.name).join('\n'));
   await decks.name.fill('Updated cast');
   await decks.characters.fill(
@@ -42,7 +45,10 @@ test('creates and edits a custom deck, plays it, then deletes the source without
     expect(dialog.message()).toContain('Updated cast');
     await dialog.accept();
   });
-  await decks.panel('Updated cast').getByRole('button', { name: 'Delete', exact: true }).click();
+  await decks
+    .panel('Updated cast')
+    .getByRole('button', { name: 'Delete: Updated cast', exact: true })
+    .click();
   await expect(page.getByRole('status')).toHaveText('Deck deleted.');
   await page.reload();
   await expect(decks.panel('Updated cast')).toHaveCount(0);
@@ -53,7 +59,7 @@ test('creates and edits a custom deck, plays it, then deletes the source without
   await home.goto();
   await page.getByRole('link', { name: 'Resume saved game', exact: true }).click();
   await game.startTurn();
-  expect(saved.deck.map((card) => card.name)).toContain(await game.card.textContent());
+  expect(saved.deck.map((card) => card.name)).toContain((await game.card.textContent())?.trim());
 });
 
 test('imports a JSON file and exports a portable deck', async ({ decks, page }, testInfo) => {

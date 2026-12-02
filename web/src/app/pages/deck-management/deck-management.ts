@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -32,6 +32,7 @@ export class DeckManagement {
   private readonly translation = inject(TranslationService);
   private readonly feedback = translatedMessage();
   private readonly failure = translatedMessage();
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   readonly decks = inject(DeckService);
   readonly game = inject(GameService);
   readonly message = this.feedback.text;
@@ -41,6 +42,13 @@ export class DeckManagement {
   deckName = '';
   characters = '';
   json = '';
+
+  actionLabel(deck: Deck, action: TranslationKey): string {
+    return this.translation.translate('decks.actionLabel', {
+      action: this.translation.translate(action),
+      name: deck.builtIn ? this.translation.translate('decks.starterName') : deck.name,
+    });
+  }
 
   edit(deck: Deck): void {
     this.editingId = deck.builtIn ? null : deck.id;
@@ -76,7 +84,9 @@ export class DeckManagement {
 
   delete(deck: Deck): void {
     if (window.confirm(this.translation.translate('decks.deleteConfirm', { name: deck.name }))) {
-      this.perform(() => this.decks.delete(deck.id), 'decks.deleted');
+      if (this.perform(() => this.decks.delete(deck.id), 'decks.deleted')) {
+        this.heading()?.nativeElement.focus();
+      }
     }
   }
 
@@ -114,14 +124,16 @@ export class DeckManagement {
     }, 'decks.exported');
   }
 
-  private perform(action: () => void, success: TranslationKey): void {
+  private perform(action: () => void, success: TranslationKey): boolean {
     this.failure.clear();
     this.feedback.clear();
     try {
       action();
       this.feedback.set(success);
+      return true;
     } catch (error) {
       this.failure.fromError(error, 'errors.deckOperation');
+      return false;
     }
   }
 }

@@ -31,7 +31,13 @@ describe('App', () => {
   it('shows a dismissible time-up alert in the app shell', () => {
     const timeUp = signal(false);
     TestBed.overrideProvider(GameService, {
-      useValue: { timeUp, dismissTimeUp: () => timeUp.set(false) },
+      useValue: {
+        access: signal('ready'),
+        invalidSave: signal(false),
+        clockRestarted: signal(false),
+        timeUp,
+        dismissTimeUp: () => timeUp.set(false),
+      },
     });
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

@@ -71,17 +71,24 @@ existing experience rather than adding test-only UI.
 
 ## Coverage
 
-The suite contains **11 journeys**, each executed on Chromium, Firefox and WebKit
-(33 executions). See the [testing pyramid](../../docs/testing-pyramid.md) for the
+The suite includes feature journeys and four viewport checks, each executed on
+Chromium, Firefox and WebKit. See the
+[testing pyramid](../../docs/testing-pyramid.md) for the
 audit, the removed duplication and the lower-level owners of UI/rule variants.
 
 | Spec                 | Browser contract                                                                                                                                                                                        |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home                 | Application shell, title and real lazy-route navigation to rules                                                                                                                                        |
-| Completion           | Named team setup, deck selection, handoff/reveal, all 150 guesses, both summary transitions, final scoreboard, reload and Play again                                                                    |
+| Completion           | Named team setup, all 150 guesses, reload at each summary and round transition, final scoreboard and Play again                                                                                         |
 | Decks                | Custom create/edit/reload/select/delete lifecycle without losing the game's independent deck snapshot; real file upload and downloaded JSON bytes                                                       |
 | Internationalization | Settings navigation, English-to-Spanish selection, translated title and preference persistence after reload                                                                                             |
-| Resilience           | Active-turn card/order/score/deadline recovery, timeout alert/dismissal, home resume, reload during preparation, cancelled/confirmed replacement, expired saved turn and inconsistent-storage rejection |
+| Resilience           | Turn and deadline recovery, tab handoff, clock rollback, storage errors, replacement confirmation and preservation of invalid saves                                                                    |
+| Browser restart      | Persistent browser-profile restart retains an active turn, scores, custom deck and Spanish preference                                                                                                  |
+| Mobile layout        | Countdown, card, timer, touch-target and keyboard disclosure behavior at small/large phone, phone landscape and tablet viewport sizes |
+| Accessibility        | Representative axe scans, keyboard/focus behavior, dialog isolation, live-region semantics and enlarged-text portrait/landscape checks |
+
+See the [accessibility review](../../docs/accessibility-review.md) for the
+manual checks still required.
 
 Name validation, minimum team sizes, built-in protection, pasted-JSON errors,
 winner/tie variants, per-round pass controls and exact countdown timing are

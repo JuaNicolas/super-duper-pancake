@@ -9,6 +9,13 @@ nav {
   flex-wrap: wrap;
 }
 
+.recovery-notice {
+  padding: 1rem;
+  background: #fff3da;
+  color: #512d00;
+  border-bottom: 2px solid #8b4d00;
+}
+
 .time-up {
   position: fixed;
   z-index: 20;

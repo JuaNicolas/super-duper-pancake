@@ -7,8 +7,14 @@ import { gamePath } from './core/game-path';
 const inPhase =
   (phase: GameState['phase']): CanActivateFn =>
   () => {
-    const state = inject(GameService).state();
-    return state?.phase === phase || inject(Router).createUrlTree([gamePath(state?.phase)]);
+    const game = inject(GameService);
+    const router = inject(Router);
+    const check = () => {
+      if (game.access() === 'unavailable') return false;
+      const state = game.state();
+      return state?.phase === phase || router.createUrlTree([gamePath(state?.phase)]);
+    };
+    return game.access() === 'waiting' ? game.waitForAccess().then(check) : check();
   };
 
 export const routes: Routes = [

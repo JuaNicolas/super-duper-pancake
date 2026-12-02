@@ -12,7 +12,16 @@
   }
   <p class="eyebrow">{{ 'game.lookAway' | translate }}</p>
   @if (revealed() && card(); as character) {
-    <h2 #heading class="character" tabindex="-1">{{ character.name }}</h2>
+    <h2
+      #heading
+      class="character"
+      tabindex="-1"
+      aria-live="polite"
+      aria-atomic="true"
+      (focus)="keepHeadingVisible($event)"
+    >
+      {{ character.name }}
+    </h2>
     <p class="swipe-hint">
       {{ (canPass() ? 'game.swipeBoth' : 'game.swipeRight') | translate }}
     </p>

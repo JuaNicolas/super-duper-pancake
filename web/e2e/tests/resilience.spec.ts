@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures/test';
 import { createGameState, GAME_KEY, TEST_TIME } from '../data/factories';
 import { readGame } from '../utils/storage';
 import { setGameTime } from '../utils/clock';
+import { GamePage } from '../pages/game.page';
 
 test.describe('saved games', () => {
   test.use({ savedGame: createGameState({ round: 2 }) });
@@ -53,6 +54,106 @@ test.describe('saved games', () => {
     await page.getByRole('link', { name: 'Resume saved game', exact: true }).click();
     await expect(game.handoff).toBeVisible();
     expect(await readGame(page)).toEqual(saved);
+  });
+
+  test('waits for the playing tab to close and resumes its latest state', async ({
+    game,
+    page,
+    context,
+  }) => {
+    await game.goto();
+    await game.startTurn();
+    const active = await readGame(page);
+    const second = await context.newPage();
+    await second.clock.install({ time: new Date(active.turn!.startedAt + 1000) });
+    await second.goto('/gameplay');
+    await expect(second.getByRole('status')).toContainText('Waiting for the other game tab');
+    await expect(second.getByRole('button', { name: 'Correct +1' })).toHaveCount(0);
+
+    await game.correct.click();
+    await game.correct.click();
+    const latest = await readGame(page);
+    await page.close();
+
+    const resumed = new GamePage(second);
+    await expect(resumed.card).toBeVisible();
+    expect(await readGame(second)).toEqual(latest);
+    await resumed.correct.click();
+    expect((await readGame(second)).turn!.correctCardIds).toHaveLength(3);
+  });
+
+  test('reacquires the game after navigating away and back', async ({ game, page, context }) => {
+    await game.goto();
+    await game.startTurn();
+    const active = await readGame(page);
+    const second = await context.newPage();
+    await second.clock.install({ time: new Date(active.turn!.startedAt + 1000) });
+    await second.goto('/gameplay');
+    await expect(second.getByRole('status')).toContainText('Waiting for the other game tab');
+
+    await page.goto('about:blank');
+    const resumed = new GamePage(second);
+    await expect(resumed.card).toBeVisible();
+    await resumed.correct.click();
+    const latest = await readGame(second);
+    await page.goBack();
+    await expect(page.getByRole('status')).toContainText('Waiting for the other game tab');
+    await second.close();
+    await expect(game.card).toBeVisible();
+    expect(await readGame(page)).toEqual(latest);
+  });
+
+  test('restarts the timer after a backward clock change without losing turn progress', async ({
+    game,
+    page,
+  }) => {
+    await game.goto();
+    await game.startTurn();
+    await game.correct.click();
+    const before = await readGame(page);
+    await page.goto('about:blank');
+    await page.clock.setSystemTime(new Date(before.turn!.startedAt - 1000));
+    await page.goto('/gameplay');
+    await expect(
+      page.getByRole('status').filter({ hasText: 'clock moved backward' }),
+    ).toBeVisible();
+    await expect(game.timer).toHaveText('60s');
+    const after = await readGame(page);
+    expect(after.turn!.correctCardIds).toEqual(before.turn!.correctCardIds);
+    expect(after.remainingCardIds).toEqual(before.remainingCardIds);
+    expect(after.turn!.endsAt - after.turn!.startedAt).toBe(60_000);
+    await page
+      .getByRole('status')
+      .filter({ hasText: 'clock moved backward' })
+      .getByRole('button', { name: 'Dismiss' })
+      .click();
+    await expect(page.getByText('The device clock moved backward.')).toHaveCount(0);
+    await page.reload();
+    expect(await readGame(page)).toEqual(after);
+  });
+
+  test('warns when browser storage refuses a game update', async ({ game, page }) => {
+    await page.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('Storage full', 'QuotaExceededError');
+      };
+    });
+
+    await game.goto();
+    const saved = await readGame(page);
+    await game.startTurn();
+    await game.correct.click();
+    await expect(page.getByRole('alert')).toContainText('Recent changes may not survive');
+    expect(await readGame(page)).toEqual(saved);
+  });
+
+  test('blocks play when safe cross-tab coordination is unavailable', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
+    });
+    await page.goto('/');
+    await expect(page.getByRole('status')).toContainText('cannot safely coordinate game tabs');
+    await expect(page.getByRole('button', { name: 'Start new game' })).toHaveCount(0);
   });
 
   test('reloads during preparation back to handoff without starting a turn', async ({
@@ -134,12 +235,20 @@ test.describe('invalid saved games', () => {
   inconsistent.remainingCardIds.push(inconsistent.remainingCardIds[0]);
   test.use({ savedGame: inconsistent });
 
-  test('rejects inconsistent storage and guards gameplay', async ({ page }) => {
+  test('preserves inconsistent storage and guards gameplay', async ({ page }) => {
     await page.goto('/gameplay');
     await expect(page).toHaveURL(/\/team-setup$/);
     await expect(page.getByRole('heading', { name: 'Bring your people' })).toBeVisible();
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Resume saved game', exact: true })).toHaveCount(0);
-    expect(await page.evaluate((key) => localStorage.getItem(key), GAME_KEY)).toBeNull();
+    await expect(page.getByRole('alert')).toContainText('saved game could not be recovered');
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), GAME_KEY)).toEqual(
+      inconsistent,
+    );
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.getByRole('button', { name: 'Start new game' }).click();
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), GAME_KEY)).toEqual(
+      inconsistent,
+    );
   });
 });
