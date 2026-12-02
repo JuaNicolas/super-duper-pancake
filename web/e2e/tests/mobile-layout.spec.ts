@@ -33,8 +33,6 @@ for (const viewport of [
     await page.clock.runFor(300);
     await expect(game.countdown).toBeHidden();
     await expect(game.timer).toHaveText('60s');
-    await game.correct.scrollIntoViewIfNeeded();
-    await expect(game.correct).toBeInViewport({ ratio: 1 });
     await expect(game.timer).toBeInViewport({ ratio: 1 });
     await expect(game.card).toBeInViewport({ ratio: 1 });
     const cardClearance = () =>
@@ -48,6 +46,8 @@ for (const viewport of [
     await game.correct.focus();
     await game.card.focus();
     await expect.poll(cardClearance).toBeGreaterThanOrEqual(0);
+    await game.correct.scrollIntoViewIfNeeded();
+    await expect(game.correct).toBeInViewport({ ratio: 1 });
 
     const summary = page.locator('.score-details summary');
     const size = await summary.boundingBox();
