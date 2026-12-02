@@ -37,11 +37,15 @@ for (const viewport of [
     await expect(game.correct).toBeInViewport({ ratio: 1 });
     await expect(game.timer).toBeInViewport({ ratio: 1 });
     await expect(game.card).toBeInViewport({ ratio: 1 });
-    const timerBox = await page.locator('app-turn-timer').boundingBox();
-    const cardBox = await game.card.boundingBox();
-    expect(timerBox).not.toBeNull();
-    expect(cardBox).not.toBeNull();
-    expect(cardBox!.y).toBeGreaterThanOrEqual(timerBox!.y + timerBox!.height);
+    await expect
+      .poll(() =>
+        game.card.evaluate((card) => {
+          const timer = document.querySelector('app-turn-timer');
+          if (!timer) throw new Error('Turn timer is missing.');
+          return card.getBoundingClientRect().top - timer.getBoundingClientRect().bottom;
+        }),
+      )
+      .toBeGreaterThanOrEqual(0);
 
     const summary = page.locator('.score-details summary');
     const size = await summary.boundingBox();

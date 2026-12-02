@@ -12,6 +12,7 @@ import { TranslatePipe } from '../translate.pipe';
       <mat-label>{{ 'settings.language' | translate }}</mat-label>
       <mat-select
         [value]="translation.language()"
+        [aria-label]="'settings.language' | translate"
         (selectionChange)="translation.setLanguage($event.value)"
       >
         @for (language of translation.languages; track language.code) {

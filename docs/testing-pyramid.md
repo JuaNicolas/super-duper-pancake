@@ -111,8 +111,8 @@ These are explicit follow-ups, not claims that automated coverage is complete:
    exercise these behaviors on target devices and assistive technologies.
 4. **Broader localized/overlay accessibility:** representative Spanish and open
    language-menu states now receive browser audits, but not every locale and
-   overlay is covered. See the [accessibility review](accessibility-review.md)
-   for the Firefox/Windows limitation. Add states for concrete new risks, not a
+   overlay is covered. See the [accessibility review](accessibility-review.md).
+   Add states for concrete new risks, not a
    blind locale-by-browser-by-story Cartesian product.
 5. **Environment-specific persistence:** quota and denied-storage failures are
    covered deterministically with mocks, not every private-browsing/storage

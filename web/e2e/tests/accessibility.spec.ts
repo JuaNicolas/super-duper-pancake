@@ -44,14 +44,12 @@ test('audits public pages, the language menu and Spanish content', async ({ page
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('combobox', { name: 'Language' }).click();
   await expect(page.getByRole('option', { name: 'Español' })).toBeVisible();
-  // Axe crashes Firefox on Windows when scanning the Material language selector.
-  const canScanLanguageSelector =
-    process.platform !== 'win32' || test.info().project.name !== 'firefox';
-  if (canScanLanguageSelector) await expectNoViolations(page);
+  await expectNoViolations(page);
   await page.getByRole('option', { name: 'Español' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('combobox', { name: 'Idioma' })).toBeVisible();
   await expect(page.locator('.cdk-overlay-pane')).toHaveCount(0);
-  if (canScanLanguageSelector) await expectNoViolations(page);
+  await expectNoViolations(page);
   await page.getByRole('link', { name: 'Mazos', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Personalizar una copia: Clásicos de fiesta' }),

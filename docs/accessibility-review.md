@@ -45,13 +45,7 @@ screen reader, forced-colors or real audio testing was performed in this review.
 4. **Audio and timing:** test alarm audibility, muted/blocked audio and visual
    expiration cues on actual devices in a noisy social environment. Confirm
    players can perceive and operate the turn flow without relying on sound.
-5. **Firefox/Windows automated gap:** the local Playwright Firefox renderer
-   crashes when axe scans the Material language selector, including with the
-   contrast rule disabled. The two selector-state scans are skipped only for
-   Firefox on Windows; interaction and Spanish scans on other pages still run.
-   Chromium and WebKit scan the selector states. Investigate the browser/tooling
-   interaction and remove the exception when a reliable fix is available.
-6. **Intermittent WebKit interaction:** one full-suite run did not enter the
+5. **Intermittent WebKit interaction:** one full-suite run did not enter the
    countdown after the enlarged-text Start Turn click. Five isolated repetitions
    and a subsequent complete accessibility-spec run passed; the cause remains
    unconfirmed. Investigate if it recurs rather than relying on retries.
@@ -72,3 +66,8 @@ and `wcag22aa` tags on representative real pages and overlay states, plus
 keyboard, focus, live-region, resize and contrast assertions. Storybook's
 accessibility addon separately audits isolated stories. Address failures rather
 than treating these scans as a substitute for the manual checks above.
+
+The Material language selector has an explicit localized accessible name.
+This avoids a Firefox renderer crash observed when axe checked the open
+selector's automatically generated label; all browsers now run both selector
+scans without disabling rules.

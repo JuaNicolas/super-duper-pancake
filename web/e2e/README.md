@@ -88,7 +88,7 @@ audit, the removed duplication and the lower-level owners of UI/rule variants.
 | Accessibility        | Representative axe scans, keyboard/focus behavior, dialog isolation, live-region semantics and enlarged-text portrait/landscape checks |
 
 See the [accessibility review](../../docs/accessibility-review.md) for the
-manual checks still required and the Firefox/Windows selector-scan limitation.
+manual checks still required.
 
 Name validation, minimum team sizes, built-in protection, pasted-JSON errors,
 winner/tie variants, per-round pass controls and exact countdown timing are
