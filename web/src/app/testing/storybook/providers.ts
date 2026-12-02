@@ -27,8 +27,9 @@ class StoryStorage extends StorageService {
     return this.values.has(key);
   }
 
-  override write(key: string, value: unknown): void {
+  override write(key: string, value: unknown): boolean {
     this.values.set(key, structuredClone(value));
+    return true;
   }
 
   override remove(key: string): void {

@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/angular-vite';
+import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { mobile } from '../../testing/storybook/providers';
+import { mobile, storyProviders } from '../../testing/storybook/providers';
 import { createDeck } from '../../testing/game-fixtures';
 import { DeckManagement } from './deck-management';
 
@@ -57,6 +57,26 @@ export const ImportsPastedJson: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Import JSON' }));
     await expect(canvas.getByRole('alert')).toHaveTextContent('The deck file is not valid JSON.');
     await expect(canvas.getByRole('heading', { name: deck.name })).toBeVisible();
+  },
+};
+export const ImportCollision: Story = {
+  decorators: [
+    applicationConfig({
+      providers: storyProviders(null, [createDeck(2, { id: 'existing', name: 'Existing deck' })]),
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('textbox', { name: 'Deck JSON' }));
+    await userEvent.paste(JSON.stringify(createDeck(2, { id: 'existing', name: 'Incoming deck' })));
+    await userEvent.click(canvas.getByRole('button', { name: 'Import JSON' }));
+    const choices = canvas.getByRole('region', { name: 'Deck ID already exists' });
+    await expect(choices).toHaveTextContent('Existing deck');
+    await expect(within(choices).getByRole('button', { name: 'Import as copy' })).toBeVisible();
+    await expect(
+      within(choices).getByRole('button', { name: 'Replace existing deck' }),
+    ).toBeVisible();
+    await expect(within(choices).getByRole('button', { name: 'Cancel import' })).toBeVisible();
   },
 };
 export const Mobile: Story = { globals: mobile };

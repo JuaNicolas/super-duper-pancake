@@ -71,3 +71,44 @@ The Material language selector has an explicit localized accessible name.
 This avoids a Firefox renderer crash observed when axe checked the open
 selector's automatically generated label; all browsers now run both selector
 scans without disabling rules.
+
+## Final mobile and accessibility release audit
+
+The 2026-12-02 audit reviewed the staged application, including turn handoff,
+the countdown dialog, active play, deck import collision choices and the
+language selector. It does not validate the currently deployed release.
+
+| Area | Evidence and result |
+| --- | --- |
+| Keyboard, focus and dialogs | Cross-browser tests exercise route focus, handoff, countdown focus trapping and inert background, guessing, deck import cancellation, and language-menu Escape, selection and focus restoration. The import choices are an inline region; replacement uses a native confirmation, not a custom modal. |
+| Screen-reader semantics | Tests check the modal name and description, live card/status regions, timer role, scoreboard headers and localized control names. They do not prove announcements are intelligible or timely. |
+| Contrast and forced colors | Axe scans representative English and Spanish pages and overlays. The countdown focus outline is checked for 3:1 contrast in normal colors and Chromium forced-colors emulation; the active Correct control's focus outline is also checked in that mode. Firefox/WebKit forced-colors tests are skipped, not passed. |
+| Small and large phones, tablet | Automated viewport checks cover 320x568, 390x844, 844x390 and 768x1024 CSS pixels. They check countdown, timer, card visibility, controls and no page-level horizontal overflow. An active turn is also resized from portrait to landscape and the scoreboard is opened. |
+| Touch targets | The small-phone audit found the native deck file picker at 21-22px high in Chromium/Firefox and Material deck buttons at 40px in Chromium. Deck buttons and the native file-picker button now have a minimum 44px height. Three-browser tests check their bounding boxes, gameplay actions and the language selector. The selector itself is checked against 24px, not a 44px target. |
+| Enlarged text | The root font size is doubled at 320x568, 390x844 and 844x390; tests verify handoff text growth, countdown content, a usable action and page reflow. This is a text-resize simulation, not actual browser zoom. |
+| Reduced motion | Tests request reduced motion and verify that the countdown animation is disabled and the card snap-back transition is effectively instantaneous. |
+| Timed play | The timer is visible in the tested viewports, and existing tests cover the expiration notice and deadline recovery. The 60-second limit is not adjustable; the WCAG timing assessment and an accommodation decision remain open. |
+
+Validation on the current worktree: 82 focused Playwright executions passed
+across Chromium, Firefox and WebKit; two forced-colors executions were skipped
+outside Chromium. Six deck-management Storybook tests passed. E2E typecheck,
+lint, production build and bundle budgets passed. These checks ran locally,
+not on an actual production deployment.
+
+### Release limitations requiring a decision
+
+The fixed timer and automatic countdown are not accepted as WCAG exceptions by
+this audit; a product/accessibility owner must assess timing requirements and
+decide whether an equal-duration accommodation is needed. Screen-reader
+testing with NVDA, JAWS and VoiceOver; real 200% browser zoom; operating-system
+high-contrast modes; physical touch devices; and audible and visual timer cues
+in realistic conditions remain unverified. Complete these checks and record
+any explicitly approved exceptions before claiming accessibility conformance
+or broad mobile usability.
+
+Run the focused automated checks from `web`:
+
+```sh
+npm run e2e -- accessibility.spec.ts mobile-layout.spec.ts internationalization.spec.ts decks.spec.ts home.spec.ts --workers=2
+npm run storybook:test -- deck-management
+```

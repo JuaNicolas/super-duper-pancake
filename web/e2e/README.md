@@ -80,12 +80,12 @@ audit, the removed duplication and the lower-level owners of UI/rule variants.
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home                 | Application shell, title and real lazy-route navigation to rules                                                                                                                                        |
 | Completion           | Named team setup, all 150 guesses, reload at each summary and round transition, final scoreboard and Play again                                                                                         |
-| Decks                | Custom create/edit/reload/select/delete lifecycle without losing the game's independent deck snapshot; real file upload and downloaded JSON bytes                                                       |
+| Decks                | Custom create/edit/reload/select/delete lifecycle; real file upload, collision cancellation/copy/confirmed replacement, persistence and downloaded JSON bytes                                           |
 | Internationalization | Settings navigation, English-to-Spanish selection, translated title and preference persistence after reload                                                                                             |
 | Resilience           | Turn and deadline recovery, tab handoff, clock rollback, storage errors, replacement confirmation and preservation of invalid saves                                                                    |
 | Browser restart      | Persistent browser-profile restart retains an active turn, scores, custom deck and Spanish preference                                                                                                  |
-| Mobile layout        | Countdown, card, timer, touch-target and keyboard disclosure behavior at small/large phone, phone landscape and tablet viewport sizes |
-| Accessibility        | Representative axe scans, keyboard/focus behavior, dialog isolation, live-region semantics and enlarged-text portrait/landscape checks |
+| Mobile layout        | Countdown, card, timer, deck touch targets, orientation change and score disclosure at phone and tablet viewport sizes |
+| Accessibility        | Axe, keyboard/focus, dialog isolation, live regions, enlarged text, reduced motion and Chromium forced-colors emulation |
 
 See the [accessibility review](../../docs/accessibility-review.md) for the
 manual checks still required.

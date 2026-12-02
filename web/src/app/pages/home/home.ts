@@ -1,14 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { GameService } from '../../core/services/game.service';
 import { gamePath } from '../../core/game-path';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { TranslatePipe } from '../../shared/translate.pipe';
 
 @Component({
-  imports: [RouterLink, MatButtonModule, MatCardModule, TranslatePipe],
+  imports: [RouterLink, TranslatePipe],
   selector: 'app-home',
   styleUrl: './home.scss',
   templateUrl: './home.html',

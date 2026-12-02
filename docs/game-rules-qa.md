@@ -9,10 +9,10 @@ These sources describe a particular edition; other editions and house rules may
 differ. The application is a two-team, character-card adaptation, not a claim
 that every optional mode of the physical game is implemented.
 
-The original review did not change production behavior. A later recovery update
-addressed R4 and R5 in the application; the rules issues R1–R3 remain open.
-Expected-failure tests document the remaining defects and the uncoordinated
-service-only R5 reproduction.
+The original review did not change production behavior. Subsequent updates
+addressed R1, R2, R4 and production cross-tab coordination for R5. R3 remains
+the documented project variant; expected-failure tests retain the official
+handoff comparison and the uncoordinated service-only R5 reproduction.
 
 ## Compliance matrix
 
@@ -21,13 +21,13 @@ service-only R5 reproduction.
 | Three rounds | Three ordered rounds with describe, one-word and mime phases. A round completes after all its cards are scored. |
 | Teams and players | Teams alternate, including at a round boundary. Each team advances its own clue-giver roster, including unequal 3/2 rosters. The physical rules allow more than two teams; this app deliberately supports two. |
 | Timer lifecycle | A stopped handoff and 3.3-second preparation precede each turn. The turn uses an absolute deadline, rejects actions at/after that deadline and resumes or expires on reload. Clock rollback restarts the affected turn: R4. |
-| Passing | Round-one pass is blocked; rounds two and three allow it without an immediate point. Passed cards can incorrectly reappear in the same turn: R1. |
-| Scoring | One point per marked-correct card; live and finished-turn scores are derived from card IDs. The application cannot determine whether a spoken answer was actually correct or a clue legal. R1 permits scoring a previously passed card within the same turn. |
+| Passing | Round-one pass is blocked; rounds two and three set passed and missed cards aside for the rest of the turn. Exhausting eligible cards ends the turn without completing the round unless every card was scored. |
+| Scoring | One point per marked-correct card; live and finished-turn scores are derived from card IDs. Set-aside cards cannot score in the same turn. Players must enforce spoken answers and clue legality themselves. |
 | Round transition | Emptying the round ends the turn, advances team/player rotation, stops the timer and shows a summary. Continuing begins the next round at handoff, not with a running timer. |
 | Deck reset | Rounds two and three reuse the original selected card IDs; subsequent source-deck edits do not change the game. |
 | Visibility | The normal handoff/countdown UI conceals the active card, then reveals it to the clue giver. A shared screen, client-side state and storage cannot enforce secrecy against a determined player. Round-one card handoff differs from the reference: R3. |
 | End game | Exhausting round three ends the game; totals across rounds determine the winner and equal totals are shown as a tie. The publisher's overview establishes highest total as winner; it does not specify a tie-breaker. |
-| Recovery and consistency | Reload preserves an ordinary active deadline and closes an expired turn once. A clock rollback preserves progress; a browser lock serializes tabs: R4 and R5. Browser storage is not a backup. |
+| Recovery and consistency | Reload preserves the deadline and set-aside cards and closes an expired turn once. Older active turns migrate from their pass history. A clock rollback preserves progress; a browser lock serializes tabs: R4 and R5. Browser storage is not a backup. |
 
 ### Explicit product variants, not incidental defects
 
@@ -46,48 +46,49 @@ service-only R5 reproduction.
 
 ## Identified defects and recommended fixes
 
-### R1 — Passed cards return in the same turn (high)
+### R1 — Passed cards return in the same turn (high; fixed)
 
-**Reproduce:** in round 2 or 3, pass a card and mark every other available
-card correct. The passed card becomes current again and can be marked correct
-by the same team. With one remaining card, passing leaves that same card visible
-and the turn continues. This also permits repeated passes without progress.
+**Original defect:** in round 2 or 3, passing a card and marking every other
+available card correct made the passed card current again for the same team.
+With one remaining card, passing left that card visible and allowed repeated
+passes without progress.
 
 The official rules set skipped or missed cards aside until the turn ends.
-[`pass()`](../web/src/app/core/services/game.service.ts) instead appends the
-card to the same queue, and `correct()` ends a turn only when the entire
-round's remaining set is empty. The existing suite explicitly tests the current
-behavior, so a rules fix must update those conflicting expectations.
+The former [`pass()`](../web/src/app/core/services/game.service.ts) appended
+the card to the same queue, and `correct()` ended a turn only when the entire
+round's remaining set was empty.
 
-**Recommendation:** model unattempted and set-aside cards separately within a
-turn. When no eligible cards remain, end the turn, retain the set-aside cards
-for the round, rotate once, and restore/shuffle them for the next turn. Do not
-mistake an empty eligible queue for completion of the round. Persist and
-validate the new representation, including an explicit migration policy for
-saved games. Treat a wrong answer or illegal clue according to the agreed
-edition and provide an explicit, discoverable control or instruction.
+**Fix:** each turn records passed and missed IDs; the remaining round deck
+continues to include all unscored cards, while selection excludes the turn's
+set-aside IDs. When no eligible cards remain, the turn ends and rotates once.
+The next turn shuffles all unscored cards, including those set aside. A lone
+card that is passed or missed therefore ends the turn immediately.
 
-**Regression coverage:** expected failures for both later rounds and the
-single-card boundary in
-[`game.service.spec.ts`](../web/src/app/core/services/game.service.spec.ts).
+On recovery, old active turns without missed-guess data are validated first.
+Any previously passed, still-unscored cards are excluded for the rest of that
+turn; duplicate old pass events and any already-scored cards remain in the
+history. If none are eligible, the turn closes once. Scores, remaining cards
+and the original deadline otherwise remain unchanged. Completed old turns
+are retained without rewriting their history.
 
-### R2 — Single-guess rule omitted from round instructions (medium)
+**Regression coverage:** passing tests for both later rounds, the single-card
+boundary, early endings, timeout, legacy migration and refresh in
+[`game.service.spec.ts`](../web/src/app/core/services/game.service.spec.ts)
+and [`completion.spec.ts`](../web/e2e/tests/completion.spec.ts).
+
+### R2 — Single-guess rule omitted from round instructions (medium; fixed)
 
 In the reference, the team gets one guess per card in rounds 2 and 3. The
-English and Spanish descriptions mention clue and pass limits but omit the
-guess limit. Players can reasonably take multiple guesses and then press
-**Correct**. The app has no speech recognition and cannot reliably verify
-spoken guesses, so this is not a claim that the client can prevent all abuse.
+previous English and Spanish descriptions omitted that limit. The app has no
+speech recognition and cannot reliably verify spoken guesses, so this is not
+a claim that the client can prevent all abuse.
 
-**Recommendation:** explain the one-guess/wrong-answer consequence in both
-languages on the rules and handoff screens; offer a clear missed-guess action
-sharing R1's set-aside behavior. Retain the explicit player-enforcement
-disclosure. Update accessible labels and translated catalog parity tests.
+**Fix:** rules and handoff screens explain the one-guess limit in English and
+Spanish. A Wrong guess action sets the card aside without scoring it. The UI
+explicitly tells players that they must enforce spoken guesses themselves.
 
-**Regression coverage:** four expected failures check the current description
-for each language and both later rounds in
-[`game.service.spec.ts`](../web/src/app/core/services/game.service.spec.ts).
-Extend those checks to the handoff and interaction when implementing the UI.
+**Regression coverage:** passing language and service tests cover both later
+rounds, and browser tests exercise the wrong-guess action and recovery.
 
 ### R3 — Round-one unfinished card is not handed to the next team (medium; intentional variant)
 
@@ -163,17 +164,12 @@ npm test -- --watch=false --include src/app/core/services/game.service.spec.ts
 npm test -- --watch=false
 ```
 
-The original tests used Vitest `it.fails`: 10 expected failures covered the five
-issues above. They were also run temporarily as ordinary tests to verify that
-each fails at the intended assertion, then restored to expected-failure status.
-`it.fails` accepts any thrown failure, so it is not a substitute for fixing the
-defect; investigate unexpected failure causes when changing these paths. When
-a fix or product decision is made, replace each relevant `it.fails` with a
-normal passing test and update the contradictory legacy tests and this report.
+R1 and R2 expected failures have been converted to passing tests. Two expected
+failures remain: R3's comparison with the official round-one handoff and R5's
+uncoordinated service-only reproduction. The production browser path uses the
+exclusive lock tested by Playwright. `it.fails` accepts any thrown failure, so
+these tests are not proof that the underlying limitation is resolved.
 
-R4 now has passing regression tests; nine expected failures remain, including
-the uncoordinated service-only R5 reproduction. Existing
-unit, component and browser tests cover the normal three-round flow, rotation,
-deadline, persistence and results; they do not prove all possible play sessions.
-The requested guarantee is not currently met: the documented defects and
-shared-device trust limits remain.
+Unit, component and browser tests cover three-round flow, rotation, deadlines,
+set-aside cards, migration, persistence and results; they do not prove every
+play session. The R3 variant and shared-device trust limits remain.

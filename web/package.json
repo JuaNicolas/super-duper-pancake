@@ -1,6 +1,6 @@
 {
   "name": "party-cards",
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --project tsconfig.app.json --noEmit",
     "lint": "eslint . --max-warnings=0",
     "lint:ci": "eslint . --max-warnings=0 --format json --output-file reports/eslint.json",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss,json}\" \"*.{json,ts,mts,mjs,cjs}\" \".storybook/**/*.{ts,json,css}\" \"e2e/**/*.ts\" \"component-tests/**/*.ts\" \"scripts/**/*.mjs\" \"../.github/**/*.{yml,yaml}\"",
+    "format:check": "prettier --end-of-line auto --check \"src/**/*.{ts,html,scss,json}\" \"*.{json,ts,mts,mjs,cjs}\" \".storybook/**/*.{ts,json,css}\" \"e2e/**/*.ts\" \"component-tests/**/*.ts\" \"scripts/**/*.mjs\" \"../.github/**/*.{yml,yaml}\"",
     "check:cycles": "depcruise --config .dependency-cruiser.cjs src/main.ts",
     "check:dead-code": "knip",
     "check:bundle": "node scripts/check-bundle.mjs",

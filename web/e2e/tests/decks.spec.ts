@@ -78,8 +78,108 @@ test('imports a JSON file and exports a portable deck', async ({ decks, page }, 
   expect(download.suggestedFilename()).toBe('party-cards-deck.json');
   const path = testInfo.outputPath('exported-deck.json');
   await download.saveAs(path);
-  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual(deck);
-  expect(JSON.parse(await decks.json.inputValue())).toEqual(deck);
+  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ ...deck, origin: 'import' });
+  expect(JSON.parse(await decks.json.inputValue())).toEqual({ ...deck, origin: 'import' });
   await page.reload();
   await expect(decks.panel(deck.name)).toBeVisible();
+  await expect(decks.panel(deck.name)).toContainText('Imported');
+});
+
+test.describe('import collisions', () => {
+  const original = createDeck(2, { id: 'existing-id', name: 'Existing deck' });
+  const incoming = createDeck(3, { id: original.id, name: 'Incoming deck' });
+  test.use({ savedDecks: [original] });
+
+  test('cancel and copy preserve the existing deck, including after reload', async ({
+    decks,
+    page,
+  }) => {
+    await decks.goto();
+    await page.getByLabel('Import deck JSON file (up to 1 MB)').setInputFiles({
+      name: 'collision.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(incoming)),
+    });
+    const choices = page.getByRole('region', { name: 'Deck ID already exists' });
+    await expect(choices).toContainText('Existing deck');
+    await choices.getByRole('button', { name: 'Cancel import' }).click();
+    await expect(choices).toBeHidden();
+    await page.reload();
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), DECKS_KEY)).toEqual(
+      [original],
+    );
+
+    await decks.json.fill(JSON.stringify(incoming));
+    await page.getByRole('button', { name: 'Import JSON' }).click();
+    await choices.getByRole('button', { name: 'Import as copy' }).click();
+    await expect(page.getByRole('status')).toHaveText('Deck imported.');
+    await page.reload();
+    await expect(decks.panel(original.name)).toBeVisible();
+    await expect(decks.panel(incoming.name)).toContainText('Imported');
+    const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), DECKS_KEY);
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toEqual(original);
+    expect(stored[1]).toEqual({
+      ...incoming,
+      id: expect.any(String),
+      builtIn: false,
+      origin: 'import',
+    });
+    expect(stored[1].id).not.toBe(original.id);
+    expect(stored[1].id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+  });
+
+  test('replacement requires confirmation and survives reload; malformed imports change nothing', async ({
+    decks,
+    page,
+  }) => {
+    await decks.goto();
+    await decks.json.fill(JSON.stringify({ ...incoming, cards: [] }));
+    await page.getByRole('button', { name: 'Import JSON' }).click();
+    await expect(page.getByRole('alert')).toContainText('invalid format');
+    await expect(decks.panel(original.name)).toBeVisible();
+    await decks.json.fill(JSON.stringify(incoming));
+    await page.getByRole('button', { name: 'Import JSON' }).click();
+    const choices = page.getByRole('region', { name: 'Deck ID already exists' });
+    await expect(choices).toContainText(original.name);
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toContain(original.name);
+      await dialog.dismiss();
+    });
+    await choices.getByRole('button', { name: 'Replace existing deck' }).click();
+    await expect(decks.panel(original.name)).toBeVisible();
+    page.once('dialog', async (dialog) => {
+      expect(dialog.message()).toContain(original.name);
+      await dialog.accept();
+    });
+    await choices.getByRole('button', { name: 'Replace existing deck' }).click();
+    await expect(page.getByRole('status')).toHaveText('Deck imported.');
+    await page.reload();
+    await expect(decks.panel(original.name)).toHaveCount(0);
+    await expect(decks.panel(incoming.name)).toContainText('Imported');
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), DECKS_KEY)).toEqual(
+      [{ ...incoming, builtIn: false, origin: 'import' }],
+    );
+  });
+
+  test('refuses to import into a stale collection changed in another tab', async ({
+    decks,
+    page,
+    context,
+  }) => {
+    await decks.goto();
+    const otherTab = await context.newPage();
+    await otherTab.goto('/decks');
+    await otherTab.evaluate(({ key, items }) => localStorage.setItem(key, JSON.stringify(items)), {
+      key: DECKS_KEY,
+      items: [original, { ...incoming, id: 'another-id' }],
+    });
+    await decks.json.fill(JSON.stringify(incoming));
+    await page.getByRole('button', { name: 'Import JSON' }).click();
+    await expect(page.getByRole('alert')).toContainText('collection changed');
+    await otherTab.close();
+    await page.reload();
+    await expect(decks.panel(original.name)).toBeVisible();
+    await expect(decks.panel(incoming.name)).toBeVisible();
+  });
 });

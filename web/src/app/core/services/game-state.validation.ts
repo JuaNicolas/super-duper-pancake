@@ -96,6 +96,7 @@ export function validGameState(value: unknown): value is GameState {
             'round',
             'correctCardIds',
             'passedCardIds',
+            'missedCardIds',
             'startedAt',
             'endsAt',
             'endedAt',
@@ -115,8 +116,17 @@ export function validGameState(value: unknown): value is GameState {
       raw['passedCardIds'].length > 10_000 ||
       !raw['correctCardIds'].every((id) => typeof id === 'string' && deckIds.has(id)) ||
       !raw['passedCardIds'].every((id) => typeof id === 'string' && deckIds.has(id)) ||
+      !(
+        raw['missedCardIds'] === undefined ||
+        (Array.isArray(raw['missedCardIds']) &&
+          raw['missedCardIds'].length <= GAME_CARD_COUNT &&
+          raw['missedCardIds'].every((id) => typeof id === 'string' && deckIds.has(id)) &&
+          unique(raw['missedCardIds']))
+      ) ||
       !unique(raw['correctCardIds']) ||
-      (!ROUND_RULES[raw['round']].canPass && raw['passedCardIds'].length > 0)
+      (!ROUND_RULES[raw['round']].canPass &&
+        (raw['passedCardIds'].length > 0 ||
+          (Array.isArray(raw['missedCardIds']) && raw['missedCardIds'].length > 0)))
     )
       return false;
     const turn = raw as unknown as Turn;
@@ -142,7 +152,13 @@ export function validGameState(value: unknown): value is GameState {
     if (
       roundScores.size === GAME_CARD_COUNT ||
       turn.correctCardIds.some((id) => roundScores.has(id)) ||
-      turn.passedCardIds.some((id) => roundScores.has(id))
+      turn.passedCardIds.some((id) => roundScores.has(id)) ||
+      turn.missedCardIds?.some(
+        (id) =>
+          roundScores.has(id) ||
+          turn.correctCardIds.includes(id) ||
+          turn.passedCardIds.includes(id),
+      )
     )
       return false;
     turn.correctCardIds.forEach((id) => roundScores.add(id));
@@ -177,10 +193,18 @@ export function validGameState(value: unknown): value is GameState {
   )
     return false;
   if (state.phase === 'playing') {
+    const activeTurn = state.turn;
+    const eligible = activeTurn
+      ? state.remainingCardIds.find(
+          (id) => !activeTurn.passedCardIds.includes(id) && !activeTurn.missedCardIds?.includes(id),
+        )
+      : undefined;
     return (
       state.remainingCardIds.length > 0 &&
-      (state.turn
-        ? state.currentCardId === state.remainingCardIds[0]
+      (activeTurn
+        ? activeTurn.missedCardIds === undefined
+          ? state.currentCardId === state.remainingCardIds[0]
+          : state.currentCardId === eligible
         : state.currentCardId === null)
     );
   }

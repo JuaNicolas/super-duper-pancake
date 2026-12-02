@@ -56,28 +56,25 @@ describe('GameService', () => {
 
   describe('documented rule and recovery defects', () => {
     // Convert each expected failure to a normal test when its behavior is fixed or deliberately changed.
-    it.fails.each([2, 3] as const)(
-      'keeps a passed card out of the current turn in round %i',
-      (round) => {
-        ready();
+    it.each([2, 3] as const)('keeps a passed card out of the current turn in round %i', (round) => {
+      ready();
+      finishRound();
+      game.nextRound();
+      if (round === 3) {
         finishRound();
         game.nextRound();
-        if (round === 3) {
-          finishRound();
-          game.nextRound();
-        }
-        game.startTurn();
-        const passed = game.currentCard()!.id;
-        game.pass();
-        for (let index = 0; index < 49; index++) game.correct();
+      }
+      game.startTurn();
+      const passed = game.currentCard()!.id;
+      game.pass();
+      for (let index = 0; index < 49; index++) game.correct();
 
-        expect(game.state()!.turn).toBeNull();
-        expect(game.state()!.remainingCardIds).toEqual([passed]);
-        expect(game.state()!.turns.at(-1)!.correctCardIds).not.toContain(passed);
-      },
-    );
+      expect(game.state()!.turn).toBeNull();
+      expect(game.state()!.remainingCardIds).toEqual([passed]);
+      expect(game.state()!.turns.at(-1)!.correctCardIds).not.toContain(passed);
+    });
 
-    it.fails.each([
+    it.each([
       { language: 'en', round: 2, pattern: /(?:one|single) (?:guess|answer)/i },
       { language: 'en', round: 3, pattern: /(?:one|single) (?:guess|answer)/i },
       { language: 'es', round: 2, pattern: /(?:una|un) (?:sola? )?(?:respuesta|intento)/i },
@@ -92,21 +89,24 @@ describe('GameService', () => {
       },
     );
 
-    it.fails('ends the turn when its only available card is passed', () => {
-      ready();
-      finishRound();
-      game.nextRound();
-      game.startTurn();
-      for (let index = 0; index < 49; index++) game.correct();
-      const lastCard = game.currentCard()!.id;
+    it.each(['pass', 'miss'] as const)(
+      'ends the turn when its only card is set aside by %s',
+      (action) => {
+        ready();
+        finishRound();
+        game.nextRound();
+        game.startTurn();
+        for (let index = 0; index < 49; index++) game.correct();
+        const lastCard = game.currentCard()!.id;
 
-      game.pass();
+        game[action]();
 
-      expect(game.state()!.turn).toBeNull();
-      expect(game.state()!.remainingCardIds).toEqual([lastCard]);
-      expect(game.activeTeam()!.id).toBe('A');
-      expect(timer.running()).toBe(false);
-    });
+        expect(game.state()!.turn).toBeNull();
+        expect(game.state()!.remainingCardIds).toEqual([lastCard]);
+        expect(game.activeTeam()!.id).toBe('A');
+        expect(timer.running()).toBe(false);
+      },
+    );
 
     it.fails('continues the current card after a round-one timeout under official rules', () => {
       ready();
@@ -460,15 +460,129 @@ describe('GameService', () => {
       expect(game.state()!.turn!.passedCardIds).toEqual([passed]);
       expect(game.scores().map((score) => score.total)).toEqual(before);
       for (let index = 0; index < 49; index++) game.correct();
-      expect(game.currentCard()!.id).toBe(passed);
-      game.pass();
+      expect(game.state()!.turn).toBeNull();
+      expect(game.state()!.remainingCardIds).toEqual([passed]);
+      expect(game.state()!.turns.at(-1)!.correctCardIds).toHaveLength(49);
+      game.startTurn();
       expect(game.currentCard()!.id).toBe(passed);
       game.correct();
-      expect(game.state()!.turn).toBeNull();
-      expect(game.state()!.lastDisplayedCardId).toBe(passed);
-      expect(game.state()!.turns.at(-1)!.correctCardIds).toHaveLength(50);
+      expect(game.state()!.phase).toBe(round === 3 ? 'finished' : 'round-summary');
     },
   );
+
+  it.each([2, 3] as const)(
+    'sets wrong guesses aside without scoring until the next turn in round %i',
+    (round) => {
+      ready();
+      finishRound();
+      game.nextRound();
+      if (round === 3) {
+        finishRound();
+        game.nextRound();
+      }
+      game.startTurn();
+      const missed = game.currentCard()!.id;
+      const score = game.scores().map((team) => team.total);
+      game.miss();
+      expect(game.state()!.turn!.missedCardIds).toEqual([missed]);
+      expect(game.state()!.turn!.passedCardIds).toEqual([]);
+      expect(game.scores().map((team) => team.total)).toEqual(score);
+      expect(game.currentCard()!.id).not.toBe(missed);
+      game = reload();
+      expect(game.state()!.turn!.missedCardIds).toEqual([missed]);
+      for (let index = 0; index < 49; index++) game.correct();
+      expect(game.state()!.turn).toBeNull();
+      expect(game.state()!.remainingCardIds).toEqual([missed]);
+      game = reload();
+      game.startTurn();
+      expect(game.currentCard()!.id).toBe(missed);
+      game.correct();
+      expect(game.state()!.phase).toBe(round === 3 ? 'finished' : 'round-summary');
+    },
+  );
+
+  it('rejects a wrong-guess action in round one without changing the turn', () => {
+    ready();
+    game.startTurn();
+    const before = structuredClone(game.state());
+    expect(() => game.miss()).toThrow();
+    expect(game.state()).toEqual(before);
+  });
+
+  it('restores passed and missed cards after an early end or timeout without awarding points', () => {
+    ready();
+    finishRound();
+    game.nextRound();
+    game.startTurn();
+    const passed = game.currentCard()!.id;
+    game.pass();
+    const missed = game.currentCard()!.id;
+    game.miss();
+    game.endTurn();
+    expect(game.state()!.remainingCardIds).toEqual(expect.arrayContaining([passed, missed]));
+    expect(game.state()!.turns.at(-1)!.correctCardIds).toEqual([]);
+    game = reload();
+    game.startTurn();
+    const previousScores = game.scores().map((team) => team.total);
+    const last = game.currentCard()!.id;
+    vi.setSystemTime(game.state()!.turn!.endsAt);
+    game.miss();
+    expect(game.state()!.turn).toBeNull();
+    expect(game.state()!.remainingCardIds).toContain(last);
+    expect(game.state()!.turns.at(-1)!.missedCardIds).toEqual([]);
+    expect(game.scores().map((team) => team.total)).toEqual(previousScores);
+    expect(game.timeUp()).toBe(true);
+  });
+
+  it('migrates a legacy active turn without losing scores or allowing a passed card again', () => {
+    ready();
+    finishRound();
+    game.nextRound();
+    game.startTurn();
+    game.correct();
+    game.pass();
+    const legacy = structuredClone(game.state()!);
+    const passed = legacy.turn!.passedCardIds[0];
+    legacy.turn!.passedCardIds.push(legacy.turn!.correctCardIds[0]);
+    delete legacy.turn!.missedCardIds;
+    legacy.currentCardId = legacy.remainingCardIds[0];
+    expect(legacy.currentCardId).toBe(passed);
+    storage.write(GAME_STORAGE_KEY, legacy);
+    timer.stop();
+
+    game = reload();
+
+    expect(game.state()!.turn!.correctCardIds).toEqual(legacy.turn!.correctCardIds);
+    expect(game.state()!.turn!.passedCardIds).toEqual(legacy.turn!.passedCardIds);
+    expect(game.state()!.turn!.missedCardIds).toEqual([]);
+    expect(game.currentCard()!.id).not.toBe(passed);
+    expect(game.state()!.remainingCardIds).toEqual(legacy.remainingCardIds);
+    expect(storage.read(GAME_STORAGE_KEY)).toEqual(game.state());
+    expect(reload().state()).toEqual(game.state());
+  });
+
+  it('ends a migrated legacy turn if all remaining cards were already passed', () => {
+    ready();
+    finishRound();
+    game.nextRound();
+    game.startTurn();
+    for (let index = 0; index < 49; index++) game.correct();
+    const legacy = structuredClone(game.state()!);
+    const last = legacy.currentCardId!;
+    legacy.turn!.passedCardIds.push(last, last);
+    delete legacy.turn!.missedCardIds;
+    storage.write(GAME_STORAGE_KEY, legacy);
+    timer.stop();
+
+    game = reload();
+
+    expect(game.state()!.turn).toBeNull();
+    expect(game.state()!.remainingCardIds).toEqual([last]);
+    expect(game.state()!.turns.at(-1)!.passedCardIds).toEqual([last, last]);
+    expect(game.activeTeam()!.id).toBe('A');
+    expect(timer.running()).toBe(false);
+    expect(reload().state()).toEqual(game.state());
+  });
 
   it('does not reset a turn through repeated start calls and rejects expired guesses before timer ticks', () => {
     const sound = vi.spyOn(TestBed.inject(TurnSoundService), 'play');
@@ -656,6 +770,12 @@ describe('GameService', () => {
       reason: 'a pass in round one',
       corrupt: (state: GameState) => {
         state.turn!.passedCardIds.push(state.remainingCardIds[0]);
+      },
+    },
+    {
+      reason: 'a wrong guess in round one',
+      corrupt: (state: GameState) => {
+        state.turn!.missedCardIds = [state.remainingCardIds[0]];
       },
     },
     {

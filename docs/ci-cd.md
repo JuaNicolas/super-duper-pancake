@@ -56,13 +56,42 @@ Feature push runs use **Feature gate** so a lighter head-commit check cannot
 satisfy the required full PR check. The final gate rejects failed or cancelled
 prerequisites. New commits cancel obsolete CI runs.
 
-Recommended repository rules/settings:
+### Repository protections
 
-- Require a PR, at least one reviewer, resolved conversations, and dismissal of
-  stale approvals; protect workflow/dependency/deployment changes with reviews.
-- Require **CI gate**, an up-to-date branch or merge queue, and no force pushes
-  or deletion of `main`. Configure merge queues to use the included `merge_group`
-  trigger.
+As of 2026-12-02, the active
+[branch ruleset](https://github.com/JuaNicolas/super-duper-pancake/rules/28529723)
+targets `main` and `release/*` branches, including nested release branches. It
+requires a pull request, one approval, resolved conversations and the GitHub
+Actions **CI gate** check on an up-to-date branch; new pushes dismiss stale
+approvals. Direct pushes, force pushes and deletion are blocked. No bypass
+actors are configured. PR authors cannot approve their own changes, so an
+independent reviewer must be available.
+
+The [release-tag ruleset](https://github.com/JuaNicolas/super-duper-pancake/rules/28529724)
+prevents updating or deleting `v*` tags without a ruleset bypass. No bypass
+actors are configured. It intentionally permits creating new version tags;
+anyone with sufficient repository write permission may create one. Review who
+has write access and restrict release-tag creation to authorized releasers if
+the repository's release policy requires it. Repository administrators can
+change rulesets, so protect and audit administrative access.
+
+GitHub's effective-rules API confirms the branch rules match `main`, a
+`release/1.0` example and a nested `release/v1/rc` example, but not a feature
+branch. Existing PRs report `REVIEW_REQUIRED`. No destructive push or tag
+operation was performed. Before release, verify a real PR cannot merge with a
+missing approval, failed check or unresolved conversation, and that it can
+merge after independent approval and the required check pass. Verify the
+matching tag rules in GitHub settings without modifying a released tag.
+
+The older `Master` ruleset has no matching refs and was left unchanged. The
+required aggregate check follows the workflow's change classification:
+documentation-only PRs may intentionally skip application jobs. A passing gate
+does not imply that every job ran.
+
+Additional recommended repository rules/settings:
+
+- Protect workflow, dependency and deployment changes with code-owner reviews
+  where feasible. Consider a merge queue using the included `merge_group` trigger.
 - Enable dependency graph, Dependabot alerts/security updates, native secret
   scanning and push protection where available.
 - Enable advanced CodeQL setup using this workflow. The repository reported
@@ -70,7 +99,8 @@ Recommended repository rules/settings:
   enabled, disable default setup before enabling conflicting advanced analysis.
 - Add a code-scanning merge rule for CodeQL high/critical security alerts.
   Successful analysis/upload alone does **not** make new findings fail CI.
-- Protect version tags against modification/deletion and restrict release rights.
+- Restrict release-tag creation and release publication rights to authorized
+  maintainers.
 - Protect the `production` environment: main-only deployment branches, required
   reviewers and prevention of self-review where the repository plan supports it.
   Without environment protection, manual dispatch alone is not an approval gate.
@@ -163,6 +193,8 @@ set `CHROME_PATH` to an installed Chrome/Playwright Chromium executable and run
 `npm run performance` after building. These are lab smoke budgets, not field
 Core Web Vitals or proof of gameplay performance. Add representative gameplay
 and mobile field measurements when there is a measured need.
+See the [performance investigation](performance-report.md) for the TBT
+analysis, measured optimization and CI validation limitations.
 
 ## Artifacts and diagnostics
 

@@ -19,6 +19,7 @@ export interface Deck {
   name: string;
   cards: CharacterCard[];
   builtIn?: boolean;
+  origin?: 'import';
 }
 
 export type Round = 1 | 2 | 3;
@@ -37,6 +38,7 @@ export interface Turn {
   round: Round;
   correctCardIds: string[];
   passedCardIds: string[];
+  missedCardIds?: string[];
   startedAt: number;
   endsAt: number;
   endedAt?: number;

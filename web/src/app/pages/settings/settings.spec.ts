@@ -58,6 +58,6 @@ describe('Application language settings', () => {
 
     await harness.navigateByUrl('/rules', Rules);
     expect(document.title).toBe('Reglas · Party Cards');
-    expect(harness.routeNativeElement!.textContent).toContain('Solo se puede decir una palabra');
+    expect(harness.routeNativeElement!.textContent).toContain('una respuesta por carta');
   });
 });

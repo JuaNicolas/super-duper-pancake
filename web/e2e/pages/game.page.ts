@@ -18,6 +18,9 @@ export class GamePage {
   get pass() {
     return this.page.getByRole('button', { name: 'Pass', exact: true });
   }
+  get missed() {
+    return this.page.getByRole('button', { name: 'Wrong guess', exact: true });
+  }
   get timer() {
     return this.page.getByRole('timer', { name: 'Seconds remaining' });
   }
