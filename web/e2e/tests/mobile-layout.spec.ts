@@ -37,15 +37,17 @@ for (const viewport of [
     await expect(game.correct).toBeInViewport({ ratio: 1 });
     await expect(game.timer).toBeInViewport({ ratio: 1 });
     await expect(game.card).toBeInViewport({ ratio: 1 });
-    await expect
-      .poll(() =>
-        game.card.evaluate((card) => {
-          const timer = document.querySelector('app-turn-timer');
-          if (!timer) throw new Error('Turn timer is missing.');
-          return card.getBoundingClientRect().top - timer.getBoundingClientRect().bottom;
-        }),
-      )
-      .toBeGreaterThanOrEqual(0);
+    const cardClearance = () =>
+      game.card.evaluate((card) => {
+        const timer = document.querySelector('app-turn-timer');
+        if (!timer) throw new Error('Turn timer is missing.');
+        return card.getBoundingClientRect().top - timer.getBoundingClientRect().bottom;
+      });
+    await expect.poll(cardClearance).toBeGreaterThanOrEqual(0);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await game.correct.focus();
+    await game.card.focus();
+    await expect.poll(cardClearance).toBeGreaterThanOrEqual(0);
 
     const summary = page.locator('.score-details summary');
     const size = await summary.boundingBox();

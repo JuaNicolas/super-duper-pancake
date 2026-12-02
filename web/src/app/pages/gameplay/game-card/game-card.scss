@@ -55,6 +55,11 @@
   font-size: 0.9rem;
   margin: 0;
 }
+@media (max-width: 520px), (max-height: 500px) {
+  .character {
+    scroll-margin-block-start: calc(3.5rem + env(safe-area-inset-top, 0px));
+  }
+}
 @media (max-width: 520px) {
   .swipe-card {
     min-height: clamp(240px, 38dvh, 360px);
