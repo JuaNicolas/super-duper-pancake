@@ -176,6 +176,51 @@ describe('DeckManagement', () => {
     expect(element.querySelector('[role="status"]')!.textContent).toContain('Deck imported.');
   });
 
+  it('keeps the existing deck until replacement is explicitly confirmed', () => {
+    const original = createDeck(2);
+    decks.save(original);
+    component.json = JSON.stringify({ ...original, name: 'Incoming deck' });
+    component.import();
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('section[aria-label="Deck ID already exists"]')!.textContent,
+    ).toContain(original.name);
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    component.resolveImport('replace');
+    expect(decks.decks()[1].name).toBe(original.name);
+    expect(component.pendingImport()).not.toBeNull();
+    component.resolveImport('replace');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining(original.name));
+    expect(decks.decks()[1].name).toBe('Incoming deck');
+    expect(component.pendingImport()).toBeNull();
+  });
+
+  it('keeps import provenance when editing an imported deck', () => {
+    component.json = JSON.stringify(createDeck(2));
+    component.import();
+    component.edit(decks.decks()[1]);
+    component.deckName = 'Edited import';
+    component.save();
+    expect(decks.decks()[1].origin).toBe('import');
+  });
+
+  it('offers only a copy or cancellation for a built-in ID collision', () => {
+    const builtIn = decks.decks()[0];
+    component.json = JSON.stringify({ id: builtIn.id, name: 'Incoming', cards: builtIn.cards });
+    component.import();
+    fixture.detectChanges();
+    const collision = element.querySelector('section[aria-label="Deck ID already exists"]')!;
+    expect(collision.textContent).toContain('built-in deck cannot be replaced');
+    expect(collision.textContent).not.toContain('Replace existing deck');
+    expect(collision.textContent).toContain('Import as copy');
+    expect(collision.textContent).toContain('Cancel import');
+  });
+
   it.each([1_000_000, 1_000_001])(
     'checks the file-size boundary before reading a %i-byte import',
     async (size) => {
@@ -216,6 +261,28 @@ describe('DeckManagement', () => {
     expect(element.querySelector('[role="alert"]')!.textContent).toContain(
       'Could not read the file.',
     );
+  });
+
+  it('does not import a file whose read finishes after the JSON was changed', async () => {
+    let finishRead!: (value: string) => void;
+    const read = new Promise<string>((resolve) => {
+      finishRead = resolve;
+    });
+    const file = new File(['{}'], 'slow.json');
+    Object.defineProperty(file, 'text', { value: () => read });
+    const input = element.querySelector<HTMLInputElement>('#deck-file')!;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+
+    input.dispatchEvent(new Event('change'));
+    component.json = 'New draft';
+    component.jsonChanged();
+    finishRead(JSON.stringify(createDeck(2)));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.json).toBe('New draft');
+    expect(decks.decks()).toHaveLength(1);
+    expect(component.pendingImport()).toBeNull();
   });
 
   it('leaves existing JSON and decks untouched when the file picker is cancelled', async () => {

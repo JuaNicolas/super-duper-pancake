@@ -223,7 +223,11 @@ test.describe('turn expired while the page was closed', () => {
     const closed = await readGame(page);
     expect(closed.turn).toBeNull();
     expect(closed.remainingCardIds).toEqual(saved.remainingCardIds);
-    expect(closed.turns.at(-1)).toEqual({ ...saved.turn, endedAt: saved.turn!.endsAt });
+    expect(closed.turns.at(-1)).toEqual({
+      ...saved.turn,
+      missedCardIds: [],
+      endedAt: saved.turn!.endsAt,
+    });
     await page.reload();
     await expect(game.handoff).toBeVisible();
     expect(await readGame(page)).toEqual(closed);

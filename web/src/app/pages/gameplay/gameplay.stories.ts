@@ -53,6 +53,10 @@ const passesToNextCard: Story['play'] = async ({ canvasElement }) => {
   await expect(pass).toBeEnabled();
   await userEvent.click(pass);
   await waitFor(() => expect(heading.textContent).not.toBe(before));
+  const afterPass = heading.textContent;
+  await expect(canvas.getByText(/one guess per card/i)).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: 'Wrong guess' }));
+  await waitFor(() => expect(heading.textContent).not.toBe(afterPass));
   await expect(canvas.getByRole('status')).toHaveTextContent('50 / 50 cards remaining');
 };
 export const RoundTwoPassing: Story = {
