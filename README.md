@@ -195,9 +195,16 @@ cards. It explains the next round's one-word or mime-only rules. Start Next
 Round restores the original deck and opens the handoff screen; it does not
 start the timer. Completion animations respect reduced-motion settings.
 
-During a turn, use the Correct and Pass buttons, or swipe the card right for
-correct and left to pass on a touchscreen. Passing remains disabled in round
-one. The timer continues if you open the rules or leave the page.
+During a turn, use Correct or Pass, or swipe right for correct and left to pass.
+Passing is disabled in round one. In rounds two and three, each card gets one
+spoken guess: use Wrong guess after an incorrect answer. Players enforce this
+limit themselves. Passed and missed cards are set aside until the turn ends;
+they cannot be scored during that turn. If every remaining card is set aside,
+the turn ends immediately and the next team gets those cards. This includes
+passing the only available card. Refreshing preserves the set-aside cards and
+the original deadline. Older active turns are migrated by setting aside any
+previously passed cards that are still unscored; existing scores and pass
+history remain intact. The timer continues if you open the rules or leave the page.
 When time runs out, three short beeps play and a visual alert appears until
 dismissed or the next turn starts. The alert also appears if a turn expired
 while the page was closed, and respects reduced-motion settings. Sound depends
@@ -222,8 +229,13 @@ Custom decks can be edited, deleted, and imported/exported as JSON:
 ```
 
 Small decks can be saved while being edited, but cannot be played until they
-contain 50 characters. Importing creates a custom copy; the built-in deck is
-protected. Downloads contain deck data, not game progress.
+contain 50 characters. Imports are marked as imported. If an ID already exists,
+choose **Import as copy** to keep both decks, **Replace existing deck** and
+confirm to overwrite the named custom deck, or **Cancel import**. The built-in
+deck cannot be replaced. If the stored collection changed in another tab,
+reload before importing. Imports require successful browser storage and do not
+change the collection if saving fails. Downloads contain deck data, including
+import provenance when present, not game progress.
 Custom collections are limited to 50 decks, 1,000 cards per deck, and
 2,000,000 serialized characters in total. Oversized saves are rejected
 without changing the existing collection.

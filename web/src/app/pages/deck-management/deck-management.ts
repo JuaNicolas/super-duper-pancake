@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -33,6 +33,10 @@ export class DeckManagement {
   private readonly feedback = translatedMessage();
   private readonly failure = translatedMessage();
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly importButton = viewChild('importButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+  private importRevision = 0;
   readonly decks = inject(DeckService);
   readonly game = inject(GameService);
   readonly message = this.feedback.text;
@@ -42,6 +46,9 @@ export class DeckManagement {
   deckName = '';
   characters = '';
   json = '';
+  readonly pendingImport = signal<{ json: string; existing: Deck; incomingName: string } | null>(
+    null,
+  );
 
   actionLabel(deck: Deck, action: TranslationKey): string {
     return this.translation.translate('decks.actionLabel', {
@@ -72,6 +79,9 @@ export class DeckManagement {
       this.decks.save({
         id: this.editingId ?? crypto.randomUUID(),
         name: this.deckName.trim(),
+        ...(this.decks.decks().find((deck) => deck.id === this.editingId)?.origin
+          ? { origin: 'import' as const }
+          : {}),
         cards: this.characters
           .split('\n')
           .map((name) => name.trim())
@@ -91,28 +101,87 @@ export class DeckManagement {
   }
 
   import(): void {
-    this.perform(() => this.decks.importJson(this.json), 'decks.imported');
+    this.importRevision++;
+    this.pendingImport.set(null);
+    this.failure.clear();
+    this.feedback.clear();
+    try {
+      const result = this.decks.importJson(this.json);
+      if (result.status === 'collision') {
+        this.pendingImport.set({
+          json: this.json,
+          existing: result.existing,
+          incomingName: result.incomingName,
+        });
+      } else {
+        this.feedback.set('decks.imported');
+      }
+    } catch (error) {
+      this.failure.fromError(error, 'errors.deckOperation');
+    }
+  }
+
+  resolveImport(mode: 'copy' | 'replace'): void {
+    const pending = this.pendingImport();
+    if (!pending) return;
+    if (
+      mode === 'replace' &&
+      !window.confirm(
+        this.translation.translate('decks.replaceConfirm', { name: pending.existing.name }),
+      )
+    )
+      return;
+    if (
+      this.perform(
+        () =>
+          this.decks.importJson(
+            pending.json,
+            mode === 'copy' ? { mode } : { mode, existing: pending.existing },
+          ),
+        'decks.imported',
+      )
+    ) {
+      this.pendingImport.set(null);
+      this.importButton()?.nativeElement.focus();
+    }
+  }
+
+  cancelImport(): void {
+    this.importRevision++;
+    this.pendingImport.set(null);
+    this.importButton()?.nativeElement.focus();
+  }
+
+  jsonChanged(): void {
+    this.importRevision++;
+    this.pendingImport.set(null);
   }
 
   async importFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    const revision = ++this.importRevision;
+    input.value = '';
+    this.pendingImport.set(null);
+    this.failure.clear();
+    this.feedback.clear();
     if (file.size > 1_000_000) {
       this.failure.set('errors.fileSize');
-      input.value = '';
       return;
     }
     try {
-      this.json = await file.text();
+      const json = await file.text();
+      if (revision !== this.importRevision) return;
+      this.json = json;
       this.import();
     } catch {
-      this.failure.set('errors.fileRead');
+      if (revision === this.importRevision) this.failure.set('errors.fileRead');
     }
-    input.value = '';
   }
 
   export(deck: Deck): void {
+    this.jsonChanged();
     this.perform(() => {
       this.json = this.decks.exportJson(deck.id);
       const url = URL.createObjectURL(new Blob([this.json], { type: 'application/json' }));

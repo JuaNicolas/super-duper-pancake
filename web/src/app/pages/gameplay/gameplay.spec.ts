@@ -42,6 +42,7 @@ describe('Gameplay controls', () => {
     scores: () => [];
     correct: ReturnType<typeof vi.fn>;
     pass: ReturnType<typeof vi.fn>;
+    miss: ReturnType<typeof vi.fn>;
     endTurn: ReturnType<typeof vi.fn>;
     startTurn: ReturnType<typeof vi.fn>;
   };
@@ -58,6 +59,7 @@ describe('Gameplay controls', () => {
       scores: () => [],
       correct: vi.fn(),
       pass: vi.fn(),
+      miss: vi.fn(),
       endTurn: vi.fn(),
       startTurn: vi.fn(),
     };
@@ -145,6 +147,20 @@ describe('Gameplay controls', () => {
     touch(card, 'touchstart', 100, 100);
     touch(card, 'touchend', 0, 100);
     expect(game.pass).not.toHaveBeenCalled();
+  });
+
+  it('offers a wrong-guess action in later rounds only', () => {
+    const fixture = TestBed.createComponent(Gameplay);
+    fixture.detectChanges();
+    const button = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((item) => item.textContent?.includes('Wrong guess'))!;
+    button.click();
+    expect(game.miss).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.textContent).toContain('One guess per card');
+    state.update((value) => ({ ...value, round: 1 }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Wrong guess');
   });
 
   it('moves and labels the card while dragging, then snaps back for a short swipe', () => {

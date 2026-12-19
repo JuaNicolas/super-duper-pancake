@@ -72,6 +72,21 @@ test('moves keyboard focus to the new page when navigating', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Small rules. Big laughs.' })).toBeFocused();
 });
 
+test('operates the language selector by keyboard and restores focus', async ({ page }) => {
+  await page.goto('/settings');
+  const language = page.getByRole('combobox', { name: 'Language' });
+  await language.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('option', { name: 'Español' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(language).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('combobox', { name: 'Idioma' })).toBeFocused();
+});
+
 test.describe('game completion focus', () => {
   test.use({ savedGame: createGameState({ round: 3, remaining: 1 }) });
 
@@ -129,6 +144,16 @@ test.describe('multiple decks', () => {
     await expect(
       page.getByRole('button', { name: 'Delete: Beta cast', exact: true }),
     ).toBeVisible();
+    await page
+      .getByRole('textbox', { name: 'Deck JSON', exact: true })
+      .fill(JSON.stringify(createDeck(2, { id: 'alpha', name: 'Imported cast' })));
+    await page.getByRole('button', { name: 'Import JSON' }).click();
+    const choices = page.getByRole('region', { name: 'Deck ID already exists' });
+    await expect(choices).toContainText('Alpha cast');
+    await expectNoViolations(page);
+    await choices.getByRole('button', { name: 'Cancel import' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Import JSON' })).toBeFocused();
     await page.goto('/deck-selection');
     await expect(
       page.getByRole('button', { name: 'Play this deck: Alpha cast', exact: true }),
@@ -161,7 +186,8 @@ test.describe('active game accessibility', () => {
     const dialog = game.countdown;
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute('aria-modal', 'true');
-    await expect(page.locator('mat-toolbar')).toHaveAttribute('inert', '');
+    await expect(dialog).toHaveAccessibleDescription('The timer has not started yet.');
+    await expect(page.getByRole('banner')).toHaveAttribute('inert', '');
     await expect(page.locator('footer')).toHaveAttribute('inert', '');
     await expect(page.locator('.skip-link')).toHaveAttribute('inert', '');
     const countdownValue = dialog.locator('[aria-live]');
@@ -184,7 +210,7 @@ test.describe('active game accessibility', () => {
     await page.clock.runFor(3300);
     await expect(dialog).toBeHidden();
     await expect(game.card).toBeVisible();
-    await expect(page.locator('mat-toolbar')).not.toHaveAttribute('inert', '');
+    await expect(page.getByRole('banner')).not.toHaveAttribute('inert', '');
     await expect(game.card).toBeFocused();
     await expect(game.card).toHaveAttribute('aria-live', 'polite');
     await expect(game.card).toHaveAttribute('aria-atomic', 'true');
@@ -200,6 +226,7 @@ test.describe('active game accessibility', () => {
   });
 
   for (const viewport of [
+    { width: 320, height: 568 },
     { width: 390, height: 844 },
     { width: 844, height: 390 },
   ]) {
@@ -231,6 +258,64 @@ test.describe('active game accessibility', () => {
         .toBeLessThanOrEqual(viewport.width);
     });
   }
+
+  test('keeps countdown focus and gameplay controls visible in forced colors', async ({
+    page,
+    game,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Forced colors emulation is validated in Chromium.');
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+    await game.goto();
+    await page.getByRole('button', { name: 'Start Turn' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(game.countdown).toBeVisible();
+    const countdownValue = game.countdown.locator('[aria-live]');
+    await expect(countdownValue).toBeFocused();
+    const focusColors = await countdownValue.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        outline: style.outlineColor,
+        outlineStyle: style.outlineStyle,
+        background: getComputedStyle(element.closest('[role="dialog"]')!).backgroundColor,
+      };
+    });
+    expect(focusColors.outlineStyle).not.toBe('none');
+    expect(contrast(focusColors.outline, focusColors.background)).toBeGreaterThanOrEqual(3);
+    await game.finishCountdown();
+    await expect(game.timer).toBeVisible();
+    await game.correct.focus();
+    await expect(game.correct).toBeFocused();
+    expect(
+      await game.correct.evaluate((element) => getComputedStyle(element).outlineStyle),
+    ).not.toBe('none');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText('49 / 50 cards remaining');
+  });
+
+  test('disables countdown and card motion when reduced motion is requested', async ({
+    page,
+    game,
+  }) => {
+    await game.goto();
+    await game.confirmTurn();
+    await expect
+      .poll(() =>
+        game.countdown
+          .locator('.countdown-number')
+          .evaluate((element) => getComputedStyle(element).animationName),
+      )
+      .toBe('none');
+    await game.finishCountdown();
+    const card = page.locator('.swipe-card');
+    await card.evaluate((element) => element.classList.add('snap-back'));
+    const duration = await card.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return Number.parseFloat(style.transitionDuration);
+    });
+    expect(duration).toBeLessThanOrEqual(0.00001);
+  });
 });
 
 test.describe('round summary accessibility', () => {

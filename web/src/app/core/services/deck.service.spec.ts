@@ -56,6 +56,7 @@ describe('DeckService', () => {
     expect(service.decks()[1].builtIn).toBe(false);
     expect(service.decks()[1].id).toBe(exportId);
     expect(service.decks()[1].cards).toEqual(original.cards);
+    expect(service.decks()[1].origin).toBe('import');
     expect(service.decks()[0]).toEqual(original);
   });
 
@@ -66,6 +67,8 @@ describe('DeckService', () => {
     '{}',
     JSON.stringify({ ...deck, name: ' ' }),
     JSON.stringify({ ...deck, builtIn: 'false' }),
+    JSON.stringify({ ...deck, builtIn: true }),
+    JSON.stringify({ ...deck, origin: 'other' }),
     JSON.stringify({ ...deck, cards: [] }),
     JSON.stringify({ ...deck, cards: [deck.cards[0], deck.cards[0]] }),
     JSON.stringify({
@@ -88,6 +91,126 @@ describe('DeckService', () => {
     expect(Object.prototype).not.toHaveProperty('polluted');
   });
 
+  it('detects a collision without changing live or persisted decks', () => {
+    service.save(deck);
+    const saved = localStorage.getItem(DECK_STORAGE_KEY);
+    const incoming = { ...deck, name: 'Incoming' };
+    expect(service.importJson(JSON.stringify(incoming))).toEqual({
+      status: 'collision',
+      existing: { ...deck, builtIn: false },
+      incomingName: incoming.name,
+    });
+    expect(service.decks()[1]).toEqual({ ...deck, builtIn: false });
+    expect(localStorage.getItem(DECK_STORAGE_KEY)).toBe(saved);
+  });
+
+  it('imports a collision as a new independent copy and preserves its data after reload', () => {
+    service.save(deck);
+    const id = '00000000-0000-4000-8000-000000000001';
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(id);
+    const incoming = { ...deck, name: 'Incoming', cards: [{ id: 'one', name: 'New' }] };
+    service.importJson(JSON.stringify(incoming), { mode: 'copy' });
+    const restored = TestBed.runInInjectionContext(() => new DeckService());
+    expect(restored.decks().find((item) => item.id === deck.id)).toEqual({
+      ...deck,
+      builtIn: false,
+    });
+    expect(restored.decks().find((item) => item.id === id)).toEqual({
+      ...incoming,
+      id,
+      builtIn: false,
+      origin: 'import',
+    });
+    expect(JSON.parse(restored.exportJson(id))).toEqual({ ...incoming, id, origin: 'import' });
+  });
+
+  it('replaces only the explicitly confirmed, unchanged custom deck', () => {
+    service.save(deck);
+    const incoming = { ...deck, name: 'Incoming' };
+    const result = service.importJson(JSON.stringify(incoming));
+    if (result.status !== 'collision') throw new Error('Expected collision');
+    service.importJson(JSON.stringify(incoming), { mode: 'replace', existing: result.existing });
+    const restored = TestBed.runInInjectionContext(() => new DeckService());
+    expect(restored.decks()[1]).toEqual({ ...incoming, builtIn: false, origin: 'import' });
+  });
+
+  it('refuses replacement if the confirmed deck was changed or removed', () => {
+    service.save(deck);
+    const result = service.importJson(JSON.stringify({ ...deck, name: 'Incoming' }));
+    if (result.status !== 'collision') throw new Error('Expected collision');
+    service.save({ ...deck, name: 'Updated meanwhile' });
+    const saved = localStorage.getItem(DECK_STORAGE_KEY);
+    expect(() =>
+      service.importJson(JSON.stringify(deck), { mode: 'replace', existing: result.existing }),
+    ).toThrow('changed');
+    expect(localStorage.getItem(DECK_STORAGE_KEY)).toBe(saved);
+    service.delete(deck.id);
+    expect(() =>
+      service.importJson(JSON.stringify(deck), { mode: 'replace', existing: result.existing }),
+    ).toThrow('changed');
+  });
+
+  it('permits a copy but never replacement of the built-in deck', () => {
+    const builtIn = structuredClone(service.decks()[0]);
+    const json = JSON.stringify({ id: builtIn.id, name: 'Imported', cards: deck.cards });
+    const result = service.importJson(json);
+    if (result.status !== 'collision') throw new Error('Expected collision');
+    expect(() =>
+      service.importJson(json, { mode: 'replace', existing: result.existing }),
+    ).toThrow();
+    service.importJson(json, { mode: 'copy' });
+    expect(service.decks()[0]).toEqual(builtIn);
+    expect(service.decks()[1].origin).toBe('import');
+  });
+
+  it('rejects a generated copy ID that is already in use', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const existing = { ...deck, id };
+    service.save(existing);
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(id);
+    const before = localStorage.getItem(DECK_STORAGE_KEY);
+    expect(() => service.importJson(JSON.stringify(existing), { mode: 'copy' })).toThrow('unique');
+    expect(localStorage.getItem(DECK_STORAGE_KEY)).toBe(before);
+  });
+
+  it('refuses imports when another tab changed the saved collection', () => {
+    service.save(deck);
+    const other = { ...deck, name: 'Another tab', builtIn: false };
+    localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify([other]));
+    expect(() => service.importJson(JSON.stringify({ ...deck, id: 'new' }))).toThrow('changed');
+    expect(JSON.parse(localStorage.getItem(DECK_STORAGE_KEY)!)).toEqual([other]);
+  });
+
+  it('does not alter live or persisted decks when an import write fails', () => {
+    service.save(deck);
+    const previous = structuredClone(service.decks());
+    const saved = localStorage.getItem(DECK_STORAGE_KEY);
+    const collision = service.importJson(JSON.stringify(deck));
+    if (collision.status !== 'collision') throw new Error('Expected collision');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    expect(() =>
+      service.importJson(JSON.stringify(deck), { mode: 'replace', existing: collision.existing }),
+    ).toThrow('could not be saved');
+    expect(service.decks()).toEqual(previous);
+    expect(localStorage.getItem(DECK_STORAGE_KEY)).toBe(saved);
+  });
+
+  it('does not import when browser storage cannot be read even if writes still work', () => {
+    service.save(deck);
+    const saved = localStorage.getItem(DECK_STORAGE_KEY);
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Read blocked', 'SecurityError');
+    });
+    expect(() => service.importJson(JSON.stringify({ ...deck, id: 'new' }))).toThrow(
+      'could not be saved',
+    );
+    getItem.mockRestore();
+    expect(localStorage.getItem(DECK_STORAGE_KEY)).toBe(saved);
+    expect(service.decks()[1].id).toBe(deck.id);
+  });
+
   it('preserves invalid stored decks and prevents replacing them', () => {
     const storage = TestBed.inject(StorageService);
     const saved = [{ ...deck, id: service.decks()[0].id }];
@@ -103,6 +226,20 @@ describe('DeckService', () => {
     for (let index = 0; index < 50; index++) service.save({ ...deck, id: `deck-${index}` });
     expect(() => service.save(deck)).toThrow('at most 50');
     expect(() => service.save({ ...deck, id: 'deck-0', name: 'Updated' })).not.toThrow();
+  });
+
+  it('rejects a collision copy at capacity but allows a confirmed replacement', () => {
+    for (let index = 0; index < 50; index++) service.save({ ...deck, id: `deck-${index}` });
+    const incoming = { ...deck, id: 'deck-0', name: 'Incoming' };
+    const json = JSON.stringify(incoming);
+    const collision = service.importJson(json);
+    if (collision.status !== 'collision') throw new Error('Expected collision');
+    const previous = localStorage.getItem(DECK_STORAGE_KEY);
+    expect(() => service.importJson(json, { mode: 'copy' })).toThrow('at most 50');
+    expect(localStorage.getItem(DECK_STORAGE_KEY)).toBe(previous);
+    service.importJson(json, { mode: 'replace', existing: collision.existing });
+    expect(service.decks()).toHaveLength(51);
+    expect(service.decks().find((item) => item.id === incoming.id)?.name).toBe('Incoming');
   });
 
   it.each(['save', 'import'])(

@@ -43,7 +43,7 @@ export class StorageService {
     }
   }
 
-  write(key: string, value: unknown): void {
+  write(key: string, value: unknown): boolean {
     try {
       const serialized = JSON.stringify(value);
       if (
@@ -52,11 +52,13 @@ export class StorageService {
         !globalThis.localStorage
       ) {
         this.failureValue.set(true);
-        return;
+        return false;
       }
       globalThis.localStorage.setItem(key, serialized);
+      return true;
     } catch {
       this.failureValue.set(true);
+      return false;
     }
   }
 

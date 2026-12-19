@@ -32,11 +32,12 @@ export function validCards(value: unknown, minimum = 1, maximum = 1000): value i
 export function validDeck(value: unknown): value is Deck {
   return (
     record(value) &&
-    Object.keys(value).every((key) => ['id', 'name', 'cards', 'builtIn'].includes(key)) &&
+    Object.keys(value).every((key) => ['id', 'name', 'cards', 'builtIn', 'origin'].includes(key)) &&
     text(value['id']) &&
     text(value['name'], 120) &&
     validCards(value['cards']) &&
-    (value['builtIn'] === undefined || typeof value['builtIn'] === 'boolean')
+    (value['builtIn'] === undefined || typeof value['builtIn'] === 'boolean') &&
+    (value['origin'] === undefined || value['origin'] === 'import')
   );
 }
 

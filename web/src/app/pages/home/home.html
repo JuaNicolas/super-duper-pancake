@@ -5,38 +5,40 @@
   </h1>
   <p class="lead">{{ 'home.lead' | translate }}</p>
   <div class="actions">
-    <button mat-flat-button (click)="start()">{{ 'home.start' | translate }}</button>
+    <button class="initial-button initial-button--flat" (click)="start()">
+      {{ 'home.start' | translate }}
+    </button>
     @if (game.state(); as state) {
-      <a mat-stroked-button [routerLink]="gamePath(state.phase)">{{ 'home.resume' | translate }}</a>
+      <a class="initial-button initial-button--outlined" [routerLink]="gamePath(state.phase)">{{
+        'home.resume' | translate
+      }}</a>
     }
-    <a mat-button routerLink="/rules">{{ 'home.how' | translate }}</a>
+    <a class="initial-button initial-button--text" routerLink="/rules">{{
+      'home.how' | translate
+    }}</a>
   </div>
 </section>
 <section class="grid three" [attr.aria-label]="'home.rounds' | translate">
-  <mat-card
-    ><mat-card-content
-      ><p class="eyebrow">{{ 'home.describe' | translate }}</p>
-      <h2>{{ 'home.describeTitle' | translate }}</h2>
-      <p>{{ 'home.describeText' | translate }}</p></mat-card-content
-    ></mat-card
-  >
-  <mat-card
-    ><mat-card-content
-      ><p class="eyebrow">{{ 'home.word' | translate }}</p>
-      <h2>{{ 'home.wordTitle' | translate }}</h2>
-      <p>{{ 'home.wordText' | translate }}</p></mat-card-content
-    ></mat-card
-  >
-  <mat-card
-    ><mat-card-content
-      ><p class="eyebrow">{{ 'home.mime' | translate }}</p>
-      <h2>{{ 'home.mimeTitle' | translate }}</h2>
-      <p>{{ 'home.mimeText' | translate }}</p></mat-card-content
-    ></mat-card
-  >
+  <div class="home-round-card">
+    <p class="eyebrow">{{ 'home.describe' | translate }}</p>
+    <h2>{{ 'home.describeTitle' | translate }}</h2>
+    <p>{{ 'home.describeText' | translate }}</p>
+  </div>
+  <div class="home-round-card">
+    <p class="eyebrow">{{ 'home.word' | translate }}</p>
+    <h2>{{ 'home.wordTitle' | translate }}</h2>
+    <p>{{ 'home.wordText' | translate }}</p>
+  </div>
+  <div class="home-round-card">
+    <p class="eyebrow">{{ 'home.mime' | translate }}</p>
+    <h2>{{ 'home.mimeTitle' | translate }}</h2>
+    <p>{{ 'home.mimeText' | translate }}</p>
+  </div>
 </section>
 <section class="panel">
   <h2>{{ 'home.deckTitle' | translate }}</h2>
   <p>{{ 'home.deckText' | translate }}</p>
-  <a mat-stroked-button routerLink="/decks">{{ 'home.manage' | translate }}</a>
+  <a class="initial-button initial-button--outlined" routerLink="/decks">{{
+    'home.manage' | translate
+  }}</a>
 </section>

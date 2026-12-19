@@ -19,7 +19,11 @@
   @if (game.clockRestarted()) {
     <div class="recovery-notice" role="status" [inert]="countdown.active()">
       {{ 'app.clockRestarted' | translate }}
-      <button mat-button type="button" (click)="game.dismissClockRestarted()">
+      <button
+        class="initial-button initial-button--text"
+        type="button"
+        (click)="game.dismissClockRestarted()"
+      >
         {{ 'common.dismiss' | translate }}
       </button>
     </div>
@@ -33,27 +37,40 @@
           <span>{{ 'app.soundUnavailable' | translate }}</span>
         }
       </div>
-      <button mat-stroked-button type="button" (click)="game.dismissTimeUp()">
+      <button
+        class="initial-button initial-button--outlined"
+        type="button"
+        (click)="game.dismissTimeUp()"
+      >
         {{ 'common.dismiss' | translate }}
       </button>
     </div>
   }
-  <mat-toolbar [inert]="countdown.active()">
+  <header class="app-toolbar" [inert]="countdown.active()">
     <a class="brand" routerLink="/"
       >{{ 'app.brand' | translate }} <span>{{ 'app.tagline' | translate }}</span></a
     >
     <nav [attr.aria-label]="'app.navigation' | translate">
-      <a mat-button routerLink="/decks" routerLinkActive="selected">{{
-        'common.decks' | translate
-      }}</a>
-      <a mat-button routerLink="/rules" routerLinkActive="selected">{{
-        'common.rules' | translate
-      }}</a>
-      <a mat-button routerLink="/settings" routerLinkActive="selected">{{
-        'common.settings' | translate
-      }}</a>
+      <a
+        class="initial-button initial-button--text"
+        routerLink="/decks"
+        routerLinkActive="selected"
+        >{{ 'common.decks' | translate }}</a
+      >
+      <a
+        class="initial-button initial-button--text"
+        routerLink="/rules"
+        routerLinkActive="selected"
+        >{{ 'common.rules' | translate }}</a
+      >
+      <a
+        class="initial-button initial-button--text"
+        routerLink="/settings"
+        routerLinkActive="selected"
+        >{{ 'common.settings' | translate }}</a
+      >
     </nav>
-  </mat-toolbar>
+  </header>
   <main #main id="main" tabindex="-1"><router-outlet (activate)="routeActivated()" /></main>
   <footer [inert]="countdown.active()">{{ 'app.footer' | translate }}</footer>
 }

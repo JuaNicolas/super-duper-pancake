@@ -86,7 +86,9 @@ describe('Round transition', () => {
         round === 1 ? 'One word only' : 'Mime only',
       );
       expect(next.textContent).toContain(
-        round === 1 ? "never the character's name or a part of it" : 'No speaking or sound effects',
+        round === 1
+          ? "Never say the character's name or a part of it"
+          : 'No speaking or sound effects',
       );
       const start = next.querySelector('button') as HTMLButtonElement;
       expect(start.textContent?.trim()).toBe('Start Next Round');

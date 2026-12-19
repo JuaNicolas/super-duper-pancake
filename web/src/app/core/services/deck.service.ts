@@ -6,6 +6,10 @@ import { TranslationService } from '../i18n/translation.service';
 
 export const DECK_STORAGE_KEY = 'party-cards.decks.v1';
 
+type ImportResolution = { mode: 'copy' } | { mode: 'replace'; existing: Deck };
+type ImportResult =
+  { status: 'imported' } | { status: 'collision'; existing: Deck; incomingName: string };
+
 const BUILT_IN: Deck = {
   id: 'classic-characters',
   name: 'Party classics',
@@ -109,6 +113,12 @@ export class DeckService {
   }
 
   save(deck: Deck): void {
+    const next = this.prepareSave(deck);
+    this.decksValue.set(next);
+    this.persist();
+  }
+
+  private prepareSave(deck: Deck): Deck[] {
     if (this.invalidSavedDecks) throw this.translation.error('errors.savedDecks');
     if (!validDeck(deck)) throw this.translation.error('errors.invalidDeck');
     if (deck.builtIn || deck.id === BUILT_IN.id)
@@ -118,8 +128,7 @@ export class DeckService {
     const next = [...existing, { ...structuredClone(deck), builtIn: false }];
     if (JSON.stringify(next.filter((item) => !item.builtIn)).length > MAX_STORAGE_CHARACTERS)
       throw this.translation.error('errors.collectionSize');
-    this.decksValue.set(next);
-    this.persist();
+    return next;
   }
 
   delete(id: string): void {
@@ -129,7 +138,7 @@ export class DeckService {
     this.persist();
   }
 
-  importJson(json: string): void {
+  importJson(json: string, resolution?: ImportResolution): ImportResult {
     if (typeof json !== 'string' || json.length > 300_000)
       throw this.translation.error('errors.deckFileSize');
     let value: unknown;
@@ -138,8 +147,30 @@ export class DeckService {
     } catch {
       throw this.translation.error('errors.invalidJson');
     }
-    if (!validDeck(value)) throw this.translation.error('errors.deckFormat');
-    this.save(value);
+    if (!validDeck(value) || value.builtIn) throw this.translation.error('errors.deckFormat');
+    this.assertImportStorageCurrent();
+    const existing = this.decksValue().find((deck) => deck.id === value.id);
+    if (!resolution && existing) {
+      return { status: 'collision', existing: structuredClone(existing), incomingName: value.name };
+    }
+    if (resolution?.mode === 'replace') {
+      if (!existing || JSON.stringify(existing) !== JSON.stringify(resolution.existing))
+        throw this.translation.error('errors.deckChanged');
+      if (existing.builtIn) throw this.translation.error('errors.builtInChange');
+    }
+    const id = resolution?.mode === 'copy' ? crypto.randomUUID() : value.id;
+    if (resolution?.mode === 'copy' && this.decksValue().some((deck) => deck.id === id))
+      throw this.translation.error('errors.deckIdCollision');
+    const next = this.prepareSave({ ...value, id, builtIn: false, origin: 'import' });
+    if (
+      !this.storage.write(
+        DECK_STORAGE_KEY,
+        next.filter((deck) => !deck.builtIn),
+      )
+    )
+      throw this.translation.error('errors.importStorage');
+    this.decksValue.set(next);
+    return { status: 'imported' };
   }
 
   exportJson(id: string): string {
@@ -151,10 +182,25 @@ export class DeckService {
         id: deck.builtIn ? crypto.randomUUID() : deck.id,
         name: deck.name,
         cards: deck.cards,
+        ...(deck.origin ? { origin: deck.origin } : {}),
       },
       null,
       2,
     );
+  }
+
+  private assertImportStorageCurrent(): void {
+    if (this.invalidSavedDecks) throw this.translation.error('errors.savedDecks');
+    if (this.storage.failure()) throw this.translation.error('errors.importStorage');
+    const saved = this.storage.read<unknown>(DECK_STORAGE_KEY);
+    const hasSaved = saved === null && this.storage.has(DECK_STORAGE_KEY);
+    if (this.storage.failure()) throw this.translation.error('errors.importStorage');
+    if (hasSaved) throw this.translation.error('errors.savedDecks');
+    if (
+      JSON.stringify(saved ?? []) !==
+      JSON.stringify(this.decksValue().filter((deck) => !deck.builtIn))
+    )
+      throw this.translation.error('errors.deckChanged');
   }
 
   private persist(): void {

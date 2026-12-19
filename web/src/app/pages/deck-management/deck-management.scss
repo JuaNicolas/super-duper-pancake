@@ -1,0 +1,10 @@
+button[mat-button],
+button[mat-flat-button],
+button[mat-stroked-button] {
+  min-height: 44px;
+}
+
+#deck-file::file-selector-button {
+  min-height: 44px;
+  font: inherit;
+}

@@ -50,9 +50,21 @@
         <button mat-flat-button [disabled]="!timer.running()" (click)="game.correct()">
           {{ 'game.correct' | translate }}
         </button>
+        @if (roundRules[state.round].canPass) {
+          <button
+            mat-stroked-button
+            class="missed-guess"
+            [disabled]="!timer.running()"
+            (click)="game.miss()"
+          >
+            {{ 'game.missed' | translate }}
+          </button>
+        }
       </div>
       @if (!roundRules[state.round].canPass) {
         <p class="pass-note">{{ 'game.noPass' | translate }}</p>
+      } @else {
+        <p class="pass-note">{{ 'game.oneGuess' | translate }}</p>
       }
       <div class="turn-footer">
         <p role="status">

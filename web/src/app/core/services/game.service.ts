@@ -159,8 +159,24 @@ export class GameService {
     const saved = this.storage.read<unknown>(GAME_STORAGE_KEY);
     if (validGameState(saved)) {
       this.invalidSaveValue.set(false);
-      const recovered = this.recoverClock(saved);
+      let recovered = this.recoverClock(saved);
       if (!recovered) return;
+      if (recovered.turn && recovered.turn.missedCardIds === undefined) {
+        const oldTurn = recovered.turn;
+        const eligible = recovered.remainingCardIds.find(
+          (id) => !oldTurn.passedCardIds.includes(id),
+        );
+        recovered = {
+          ...recovered,
+          currentCardId: eligible ?? recovered.currentCardId,
+          turn: { ...oldTurn, missedCardIds: [] },
+        };
+        if (!eligible) {
+          this.finishTurn(recovered, Date.now() >= oldTurn.endsAt);
+          return;
+        }
+        this.commit(recovered);
+      }
       if (recovered.turn) this.resumeTimer(recovered.turn.id, recovered.turn.endsAt);
     } else {
       this.stateValue.set(null);
@@ -290,6 +306,7 @@ export class GameService {
       round: state.round,
       correctCardIds: [],
       passedCardIds: [],
+      missedCardIds: [],
       startedAt,
       endsAt: startedAt + TURN_DURATION_MS,
     };
@@ -303,29 +320,47 @@ export class GameService {
     const state = this.requireActiveTurn();
     const id = state.currentCardId!;
     const remainingCardIds = state.remainingCardIds.filter((cardId) => cardId !== id);
+    const currentCardId =
+      remainingCardIds.find(
+        (cardId) =>
+          !state.turn!.passedCardIds.includes(cardId) &&
+          !state.turn!.missedCardIds?.includes(cardId),
+      ) ?? null;
     const next = {
       ...state,
       remainingCardIds,
-      currentCardId: remainingCardIds[0] ?? null,
+      currentCardId,
       turn: { ...state.turn!, correctCardIds: [...state.turn!.correctCardIds, id] },
     };
-    if (remainingCardIds.length === 0) this.finishTurn(next);
+    if (!currentCardId) this.finishTurn(next);
     else this.commit(next);
   }
 
   pass(): void {
+    this.setAside('passedCardIds');
+  }
+
+  miss(): void {
+    this.setAside('missedCardIds');
+  }
+
+  private setAside(kind: 'passedCardIds' | 'missedCardIds'): void {
     this.requireAccess();
     if (this.expireIfNeeded()) return;
     const state = this.requireActiveTurn();
     if (!ROUND_RULES[state.round].canPass) throw this.translation.error('errors.pass');
     const id = state.currentCardId!;
-    const remainingCardIds = [...state.remainingCardIds.filter((cardId) => cardId !== id), id];
-    this.commit({
+    const turn = { ...state.turn!, [kind]: [...(state.turn![kind] ?? []), id] };
+    const currentCardId = state.remainingCardIds.find(
+      (cardId) => !turn.passedCardIds.includes(cardId) && !turn.missedCardIds?.includes(cardId),
+    );
+    const next = {
       ...state,
-      remainingCardIds,
-      currentCardId: remainingCardIds[0],
-      turn: { ...state.turn!, passedCardIds: [...state.turn!.passedCardIds, id] },
-    });
+      currentCardId: currentCardId ?? id,
+      turn,
+    };
+    if (!currentCardId) this.finishTurn(next);
+    else this.commit(next);
   }
 
   endTurn(): void {

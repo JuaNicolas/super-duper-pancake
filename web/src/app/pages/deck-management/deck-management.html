@@ -11,6 +11,9 @@
       <p>
         {{ 'common.characters' | translate: { count: deck.cards.length } }} ·
         {{ (deck.builtIn ? 'decks.builtIn' : 'decks.custom') | translate }}
+        @if (deck.origin === 'import') {
+          · {{ 'decks.importOrigin' | translate }}
+        }
       </p>
       <div class="actions">
         <button
@@ -77,11 +80,49 @@
   <input id="deck-file" type="file" accept=".json,application/json" (change)="importFile($event)" />
   <mat-form-field class="full-width"
     ><mat-label>{{ 'decks.json' | translate }}</mat-label
-    ><textarea matInput [(ngModel)]="json" rows="6" maxlength="1000000"></textarea>
+    ><textarea
+      matInput
+      [(ngModel)]="json"
+      (ngModelChange)="jsonChanged()"
+      rows="6"
+      maxlength="1000000"
+    ></textarea>
   </mat-form-field>
-  <button mat-stroked-button [disabled]="!json.trim()" (click)="import()">
+  <button #importButton mat-stroked-button [disabled]="!json.trim()" (click)="import()">
     {{ 'decks.import' | translate }}
   </button>
+  @if (pendingImport(); as pending) {
+    <section [attr.aria-label]="'decks.collisionTitle' | translate" aria-live="polite">
+      <h3>{{ 'decks.collisionTitle' | translate }}</h3>
+      <p>{{ 'decks.incomingDeck' | translate: { name: pending.incomingName } }}</p>
+      <p>
+        {{
+          'decks.collisionDescription'
+            | translate
+              : {
+                  name: pending.existing.builtIn
+                    ? ('decks.starterName' | translate)
+                    : pending.existing.name,
+                }
+        }}
+      </p>
+      <div class="actions">
+        <button mat-flat-button type="button" (click)="resolveImport('copy')">
+          {{ 'decks.importCopy' | translate }}
+        </button>
+        @if (!pending.existing.builtIn) {
+          <button mat-stroked-button type="button" (click)="resolveImport('replace')">
+            {{ 'decks.replace' | translate }}
+          </button>
+        } @else {
+          <p>{{ 'decks.builtInProtected' | translate }}</p>
+        }
+        <button mat-button type="button" (click)="cancelImport()">
+          {{ 'decks.cancelImport' | translate }}
+        </button>
+      </div>
+    </section>
+  }
 </section>
 @if (error()) {
   <p class="error" role="alert">{{ error() }}</p>
