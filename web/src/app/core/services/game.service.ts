@@ -8,6 +8,7 @@ import { TurnSoundService } from './turn-sound.service';
 import { validGameState } from './game-state.validation';
 import { validDeck, validTeams } from './validation';
 import { TranslationService } from '../i18n/translation.service';
+import { AnalyticsConsentService } from './analytics-consent.service';
 
 export const GAME_STORAGE_KEY = 'party-cards.game.v1';
 export const COORDINATE_GAME_TABS = new InjectionToken<boolean>('Coordinate game tabs', {
@@ -20,6 +21,7 @@ export class GameService {
   private readonly storage = inject(StorageService);
   private readonly timer = inject(TimerService);
   private readonly turnSound = inject(TurnSoundService);
+  private readonly analytics = inject(AnalyticsConsentService);
   private readonly coordinateTabs = inject(COORDINATE_GAME_TABS);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stateValue = signal<GameState | null>(null);
@@ -236,6 +238,7 @@ export class GameService {
       turn: null,
       turns: [],
     });
+    this.analytics.track('game_created');
   }
 
   setupTeams(teams: Team[]): void {
@@ -250,6 +253,7 @@ export class GameService {
       teams: structuredClone(teams),
       playerIndices: [0, 0],
     });
+    this.analytics.track('teams_configured');
   }
 
   startGame(deck: Deck): void {
@@ -265,6 +269,7 @@ export class GameService {
       deck: originalDeck,
       remainingCardIds: originalDeck.map((card) => card.id),
     });
+    this.analytics.track('game_started');
   }
 
   startTurn(): void {
@@ -312,6 +317,7 @@ export class GameService {
     };
     this.commit({ ...state, turn, remainingCardIds, currentCardId: remainingCardIds[0] });
     this.resumeTimer(turn.id, turn.endsAt);
+    this.analytics.track('turn_started');
   }
 
   correct(): void {
@@ -332,6 +338,7 @@ export class GameService {
       currentCardId,
       turn: { ...state.turn!, correctCardIds: [...state.turn!.correctCardIds, id] },
     };
+    this.analytics.track('card_correct');
     if (!currentCardId) this.finishTurn(next);
     else this.commit(next);
   }
@@ -359,6 +366,7 @@ export class GameService {
       currentCardId: currentCardId ?? id,
       turn,
     };
+    this.analytics.track(kind === 'passedCardIds' ? 'card_passed' : 'card_missed');
     if (!currentCardId) this.finishTurn(next);
     else this.commit(next);
   }
@@ -393,6 +401,7 @@ export class GameService {
       remainingCardIds: shuffleCards(state.deck.map((card) => card.id)),
       currentCardId: null,
     });
+    this.analytics.track('round_started');
   }
 
   private resumeTimer(turnId: string, deadline: number): void {
@@ -444,6 +453,12 @@ export class GameService {
           ? 'finished'
           : 'round-summary',
     });
+    this.analytics.track(timeExpired ? 'turn_expired' : 'turn_finished');
+    if (!state.remainingCardIds.length) {
+      this.analytics.track(
+        ROUND_RULES[state.round].nextRound === null ? 'game_completed' : 'round_completed',
+      );
+    }
     if (timeExpired) {
       this.timeUpValue.set(true);
       this.turnSound.play();

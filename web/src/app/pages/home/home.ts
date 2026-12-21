@@ -4,6 +4,7 @@ import { GameService } from '../../core/services/game.service';
 import { gamePath } from '../../core/game-path';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { TranslatePipe } from '../../shared/translate.pipe';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 
 @Component({
   imports: [RouterLink, TranslatePipe],
@@ -14,6 +15,7 @@ import { TranslatePipe } from '../../shared/translate.pipe';
 export class Home {
   private readonly translation = inject(TranslationService);
   readonly game = inject(GameService);
+  readonly analytics = inject(AnalyticsConsentService);
   private readonly router = inject(Router);
   readonly gamePath = gamePath;
 

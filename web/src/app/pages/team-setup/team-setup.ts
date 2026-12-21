@@ -17,6 +17,7 @@ import { Player, Team } from '../../core/models/game.models';
 import { translatedMessage, TranslationService } from '../../core/i18n/translation.service';
 import { TranslatePipe } from '../../shared/translate.pipe';
 import { TeamSelector } from '../../shared/team-selector/team-selector';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 
 @Component({
   imports: [
@@ -36,6 +37,7 @@ export class TeamSetup {
   private readonly failure = translatedMessage();
   private readonly notification = translatedMessage();
   private readonly game = inject(GameService);
+  private readonly analytics = inject(AnalyticsConsentService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -62,6 +64,7 @@ export class TeamSetup {
     this.teams.set([]);
     this.failure.clear();
     this.notification.set('teams.added', { name });
+    this.analytics.track('player_added');
   }
 
   removePlayer(id: string): void {
@@ -70,6 +73,7 @@ export class TeamSetup {
     this.teams.set([]);
     if (player) {
       this.notification.set('teams.removed', { name: player.name });
+      this.analytics.track('player_removed');
       this.playerInput()?.nativeElement.focus();
     }
   }
@@ -83,6 +87,7 @@ export class TeamSetup {
       })),
     );
     this.notification.set('teams.balanced');
+    this.analytics.track('teams_balanced');
   }
 
   movePlayer(id: string): void {
@@ -101,6 +106,7 @@ export class TeamSetup {
       name: player.name,
       team: this.teamNames[1 - source] || teams[1 - source].name,
     });
+    this.analytics.track('player_moved');
     afterNextRender(
       () => {
         const buttons =

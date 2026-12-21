@@ -4,4 +4,24 @@
   <app-language-selector />
   <p>{{ 'settings.persistence' | translate }}</p>
 </section>
+@if (analytics.enabled) {
+  <section class="panel">
+    <h2>{{ 'analytics.title' | translate }}</h2>
+    <p>{{ 'analytics.description' | translate }}</p>
+    <p>
+      {{
+        (analytics.choice() === 'accepted' ? 'analytics.enabled' : 'analytics.disabled') | translate
+      }}
+    </p>
+    @if (analytics.choice() === 'accepted') {
+      <button mat-stroked-button type="button" (click)="analytics.choose('declined')">
+        {{ 'analytics.decline' | translate }}
+      </button>
+    } @else {
+      <button mat-stroked-button type="button" (click)="analytics.choose('accepted')">
+        {{ 'analytics.accept' | translate }}
+      </button>
+    }
+  </section>
+}
 <a mat-stroked-button routerLink="/">{{ 'common.backHome' | translate }}</a>
