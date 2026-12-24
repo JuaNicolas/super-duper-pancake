@@ -1,4 +1,5 @@
 import { validGameState } from '../core/services/game-state.validation';
+import { createTeams } from './game-fixtures';
 import { createGameState } from './game-state-fixtures';
 
 describe('saved-game factories', () => {
@@ -16,5 +17,16 @@ describe('saved-game factories', () => {
 
   it('rejects fractional remaining counts rather than creating inconsistent history', () => {
     expect(() => createGameState({ remaining: 2.5 })).toThrow('0-50 remaining cards');
+  });
+
+  it('builds restorable state with five teams and round-robin history', () => {
+    const state = createGameState({
+      round: 2,
+      remaining: 49,
+      teams: createTeams([2, 2, 2, 2, 2]),
+    });
+
+    expect(validGameState(state)).toBe(true);
+    expect(state.activeTeamIndex).toBe(2);
   });
 });

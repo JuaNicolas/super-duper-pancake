@@ -5,6 +5,9 @@ export const GAME_CARD_COUNT = 50;
 export const TURN_DURATION_MS = 60_000;
 export const TURN_DURATION_SECONDS = TURN_DURATION_MS / 1000;
 export const ROUNDS = [1, 2, 3] as const;
+export const MIN_TEAM_COUNT = 2;
+export const MAX_TEAM_COUNT = 5;
+export const MIN_PLAYERS_PER_TEAM = 2;
 
 interface RoundRules {
   readonly label: TranslationKey;

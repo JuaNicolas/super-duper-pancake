@@ -19,7 +19,7 @@ handoff comparison and the uncoordinated service-only R5 reproduction.
 | Area | Assessment |
 | --- | --- |
 | Three rounds | Three ordered rounds with describe, one-word and mime phases. A round completes after all its cards are scored. |
-| Teams and players | Teams alternate, including at a round boundary. Each team advances its own clue-giver roster, including unequal 3/2 rosters. The physical rules allow more than two teams; this app deliberately supports two. |
+| Teams and players | Two to five teams alternate, including at a round boundary. Each team has at least two players and advances its own clue-giver roster. |
 | Timer lifecycle | A stopped handoff and 3.3-second preparation precede each turn. The turn uses an absolute deadline, rejects actions at/after that deadline and resumes or expires on reload. Clock rollback restarts the affected turn: R4. |
 | Passing | Round-one pass is blocked; rounds two and three set passed and missed cards aside for the rest of the turn. Exhausting eligible cards ends the turn without completing the round unless every card was scored. |
 | Scoring | One point per marked-correct card; live and finished-turn scores are derived from card IDs. Set-aside cards cannot score in the same turn. Players must enforce spoken answers and clue legality themselves. |
@@ -34,9 +34,10 @@ handoff comparison and the uncoordinated service-only R5 reproduction.
 - The publisher's Party edition uses **40 cards** and **30-second** turns; this
   app explicitly selects **50** and uses **60 seconds**. It also does not offer
   the initial private card review/exchange described for that edition.
-- The app requires exactly two balanced teams, starts team 1, and has no optional
-  individual-scoring variant. The publisher allows different-sized teams and
-  players choose the starting team.
+- The app requires two to five teams with at least two players each, starts
+  team 1, and has no optional individual-scoring variant. Players may use two
+  or three teams with larger rosters for groups that would otherwise exceed
+  the five-team limit.
 - The app supports ending a turn early, a pre-turn countdown, and a tie result.
   These are product choices; do not silently change them during bug fixes.
 - Round-one handoff deliberately protects the last-displayed card according to

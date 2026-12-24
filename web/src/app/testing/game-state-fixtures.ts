@@ -20,9 +20,9 @@ export function createGameState({
   }
   const ids = deck.cards.map((card) => card.id);
   const turns: Turn[] = [];
-  const rotations = [0, 0];
+  const rotations = teams.map(() => 0);
   const addTurn = (turnRound: Round, correctCardIds: string[]) => {
-    const teamIndex = turns.length % 2;
+    const teamIndex = turns.length % teams.length;
     const team = teams[teamIndex];
     const startedAt = TEST_NOW - 600_000 + turns.length * 60_000;
     turns.push({
@@ -51,7 +51,7 @@ export function createGameState({
     remainingCardIds: ids.slice(50 - remaining),
     currentCardId: null,
     lastDisplayedCardId: turns.at(-1)?.correctCardIds.at(-1) ?? null,
-    activeTeamIndex: turns.length % 2,
+    activeTeamIndex: turns.length % teams.length,
     playerIndices: rotations.map((count, index) => count % teams[index].players.length),
     turn: null,
   };
