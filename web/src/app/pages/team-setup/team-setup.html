@@ -1,6 +1,7 @@
 <p class="eyebrow">{{ 'teams.step' | translate }}</p>
 <h1>{{ 'teams.title' | translate }}</h1>
 <p class="lead">{{ 'teams.lead' | translate }}</p>
+<p>{{ 'teams.playerLimit' | translate: { count: players().length, max: maxPlayerCount } }}</p>
 <form class="actions" (ngSubmit)="addPlayer()">
   <mat-form-field
     ><mat-label>{{ 'teams.playerName' | translate }}</mat-label
@@ -12,7 +13,9 @@
       maxlength="60"
       autocomplete="off"
   /></mat-form-field>
-  <button mat-flat-button type="submit">{{ 'teams.add' | translate }}</button>
+  <button mat-flat-button type="submit" [disabled]="players().length >= maxPlayerCount">
+    {{ 'teams.add' | translate }}
+  </button>
 </form>
 <ul class="player-list">
   @for (player of players(); track player.id) {

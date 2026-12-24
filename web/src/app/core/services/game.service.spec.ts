@@ -260,8 +260,14 @@ describe('GameService', () => {
     ).toThrow();
     expect(() => game.setupTeams([teams[0], { ...teams[1], players: teams[0].players }])).toThrow();
     expect(() => game.setupTeams(createTeams([2, 2, 2, 2, 2, 2]))).toThrow();
+    expect(() => game.setupTeams(createTeams([2, 2, 2, 2, 2, 2, 2]))).toThrow();
     game.setupTeams(createTeams([2, 3, 2]));
     expect(game.state()!.playerIndices).toEqual([0, 0, 0]);
+    game.newGame();
+    game.setupTeams(createTeams([10, 10]));
+    expect(game.state()!.teams.flatMap((team) => team.players)).toHaveLength(20);
+    expect(() => game.setupTeams(createTeams([10, 11]))).toThrow();
+    expect(() => game.setupTeams(createTeams([17, 16]))).toThrow();
     game.newGame();
     game.setupTeams(teams);
     expect(() => game.startGame({ ...deck, cards: deck.cards.slice(0, 49) })).toThrow();

@@ -8,6 +8,7 @@ export const ROUNDS = [1, 2, 3] as const;
 export const MIN_TEAM_COUNT = 2;
 export const MAX_TEAM_COUNT = 5;
 export const MIN_PLAYERS_PER_TEAM = 2;
+export const MAX_PLAYER_COUNT = 20;
 
 interface RoundRules {
   readonly label: TranslationKey;

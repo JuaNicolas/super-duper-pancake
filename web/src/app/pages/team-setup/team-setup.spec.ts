@@ -108,8 +108,31 @@ describe('TeamSetup', () => {
     component.continue();
     expect(component.error()).toContain('at least 6 players');
 
-    component.changeTeamCount(6);
-    expect(component.teamCount).toBe(3);
+    for (const count of [6, 7]) {
+      component.changeTeamCount(count);
+      expect(component.teamCount).toBe(3);
+    }
+  });
+
+  it('rejects adding players 21 through 33', () => {
+    addPlayers(20);
+
+    for (let number = 21; number <= 33; number++) {
+      component.playerName = `Player ${number}`;
+      component.addPlayer();
+    }
+    fixture.detectChanges();
+
+    expect(component.players()).toHaveLength(20);
+    expect(component.error()).toContain('at most 20 players total');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button[type="submit"]',
+      )!.disabled,
+    ).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.lead + p')!.textContent,
+    ).toContain('20 of 20 maximum');
   });
 
   it('initializes a game when opening team setup directly', () => {

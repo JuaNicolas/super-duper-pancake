@@ -18,7 +18,12 @@ import { translatedMessage, TranslationService } from '../../core/i18n/translati
 import { TranslatePipe } from '../../shared/translate.pipe';
 import { TeamSelector } from '../../shared/team-selector/team-selector';
 import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
-import { MAX_TEAM_COUNT, MIN_PLAYERS_PER_TEAM, MIN_TEAM_COUNT } from '../../core/game-rules';
+import {
+  MAX_PLAYER_COUNT,
+  MAX_TEAM_COUNT,
+  MIN_PLAYERS_PER_TEAM,
+  MIN_TEAM_COUNT,
+} from '../../core/game-rules';
 
 @Component({
   imports: [
@@ -52,6 +57,7 @@ export class TeamSetup {
     (_, index) => index + MIN_TEAM_COUNT,
   );
   readonly minimumPlayersPerTeam = MIN_PLAYERS_PER_TEAM;
+  readonly maxPlayerCount = MAX_PLAYER_COUNT;
   playerName = '';
   teamCount = 2;
   teamNames = [
@@ -64,6 +70,11 @@ export class TeamSetup {
     if (!name || name.length > 60) {
       this.notification.clear();
       this.failure.set('errors.playerName');
+      return;
+    }
+    if (this.players().length >= MAX_PLAYER_COUNT) {
+      this.notification.clear();
+      this.failure.set('errors.maximumPlayers', { count: MAX_PLAYER_COUNT });
       return;
     }
     this.players.update((players) => [...players, { id: crypto.randomUUID(), name }]);
