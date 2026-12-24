@@ -74,14 +74,65 @@ describe('TeamSetup', () => {
     expect(component.teams()).toEqual([]);
   });
 
-  it('moves players but prevents continuing with unbalanced teams', () => {
+  it('moves players between teams and allows uneven rosters', () => {
     addPlayers(6);
     component.balance();
     component.movePlayer(component.teams()[0].players[0].id);
     expect(component.teams().map((team) => team.players.length)).toEqual([2, 4]);
     component.continue();
-    expect(component.error()).toContain('Balance');
-    expect(TestBed.inject(GameService).setupTeams).not.toHaveBeenCalled();
+    expect(component.error()).toBe('');
+    expect(TestBed.inject(GameService).setupTeams).toHaveBeenCalledWith(component.teams());
+  });
+
+  it('creates three or five teams when every team has at least two players', () => {
+    addPlayers(10);
+    component.changeTeamCount(5);
+    component.balance();
+    expect(component.teams().map((team) => team.players.length)).toEqual([2, 2, 2, 2, 2]);
+    component.continue();
+    expect(game.state()!.teams).toHaveLength(5);
+
+    game.newGame();
+    component.changeTeamCount(3);
+    component.balance();
+    expect(component.teams().map((team) => team.players.length)).toEqual([4, 3, 3]);
+    component.continue();
+    expect(game.state()!.teams).toHaveLength(3);
+  });
+
+  it('requires two players per selected team and refuses more than five teams', () => {
+    addPlayers(5);
+    component.changeTeamCount(3);
+    component.balance();
+    expect(component.teams()).toEqual([]);
+    component.continue();
+    expect(component.error()).toContain('at least 6 players');
+
+    for (const count of [6, 7]) {
+      component.changeTeamCount(count);
+      expect(component.teamCount).toBe(3);
+    }
+  });
+
+  it('rejects adding players 21 through 33', () => {
+    addPlayers(20);
+
+    for (let number = 21; number <= 33; number++) {
+      component.playerName = `Player ${number}`;
+      component.addPlayer();
+    }
+    fixture.detectChanges();
+
+    expect(component.players()).toHaveLength(20);
+    expect(component.error()).toContain('at most 20 players total');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button[type="submit"]',
+      )!.disabled,
+    ).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.lead + p')!.textContent,
+    ).toContain('20 of 20 maximum');
   });
 
   it('initializes a game when opening team setup directly', () => {
@@ -119,7 +170,7 @@ describe('TeamSetup', () => {
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!.textContent,
-    ).toContain('at least four');
+    ).toContain('at least 4 players');
   });
 
   it('persists edited team-name inputs with defaults for blank names', async () => {
@@ -213,6 +264,6 @@ describe('TeamSetup', () => {
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!.textContent,
-    ).toContain('Use exactly two teams');
+    ).toContain('Use 2–5 teams');
   });
 });

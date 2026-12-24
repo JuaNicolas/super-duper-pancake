@@ -104,7 +104,7 @@ test('preserves focus and announces changes when managing players', async ({ pag
   await page.goto('/team-setup');
   for (const name of ['Alex', 'Blair', 'Casey', 'Drew']) await teams.addPlayer(name);
   await page.getByRole('button', { name: 'Create / auto-balance teams' }).click();
-  const move = page.getByRole('button', { name: 'Switch team: Move Alex to other team' });
+  const move = page.getByRole('button', { name: 'Switch team: Move Alex to the next team' });
   await move.focus();
   await page.keyboard.press('Enter');
   await expect(move).toBeFocused();

@@ -1,4 +1,10 @@
 import { CharacterCard, Deck, Team } from '../models/game.models';
+import {
+  MAX_PLAYER_COUNT,
+  MAX_TEAM_COUNT,
+  MIN_PLAYERS_PER_TEAM,
+  MIN_TEAM_COUNT,
+} from '../game-rules';
 
 export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -42,7 +48,8 @@ export function validDeck(value: unknown): value is Deck {
 }
 
 export function validTeams(value: unknown): value is Team[] {
-  if (!Array.isArray(value) || value.length !== 2) return false;
+  if (!Array.isArray(value) || value.length < MIN_TEAM_COUNT || value.length > MAX_TEAM_COUNT)
+    return false;
   if (
     !value.every(
       (team) =>
@@ -51,8 +58,8 @@ export function validTeams(value: unknown): value is Team[] {
         text(team['id']) &&
         text(team['name'], 80) &&
         Array.isArray(team['players']) &&
-        team['players'].length >= 2 &&
-        team['players'].length <= 50 &&
+        team['players'].length >= MIN_PLAYERS_PER_TEAM &&
+        team['players'].length <= MAX_PLAYER_COUNT &&
         team['players'].every(
           (player) =>
             record(player) &&
@@ -65,9 +72,10 @@ export function validTeams(value: unknown): value is Team[] {
     return false;
   }
   const teams = value as Team[];
+  const playerIds = teams.flatMap((team) => team.players.map((player) => player.id));
   return (
     unique(teams.map((team) => team.id)) &&
-    unique(teams.flatMap((team) => team.players.map((player) => player.id))) &&
-    Math.abs(teams[0].players.length - teams[1].players.length) <= 1
+    unique(playerIds) &&
+    playerIds.length <= MAX_PLAYER_COUNT
   );
 }

@@ -176,8 +176,8 @@ screen-reader announcements, touch targets, zoom, forced colors and reduced
 motion. Axe cannot prove every WCAG criterion or every background-image contrast.
 
 The audits exposed the team-switch button's label-in-name mismatch. Its localized
-accessible name now includes the visible “Switch team” / “Cambiar de equipo” text;
-dependent unit and E2E selectors were updated.
+accessible name includes the visible “Switch team” / “Cambiar de equipo” text;
+the label now identifies the next-team destination.
 
 ## Visual regression workflow
 

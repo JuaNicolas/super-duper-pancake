@@ -18,6 +18,12 @@ import { translatedMessage, TranslationService } from '../../core/i18n/translati
 import { TranslatePipe } from '../../shared/translate.pipe';
 import { TeamSelector } from '../../shared/team-selector/team-selector';
 import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
+import {
+  MAX_PLAYER_COUNT,
+  MAX_TEAM_COUNT,
+  MIN_PLAYERS_PER_TEAM,
+  MIN_TEAM_COUNT,
+} from '../../core/game-rules';
 
 @Component({
   imports: [
@@ -46,7 +52,14 @@ export class TeamSetup {
   readonly teams = signal<Team[]>([]);
   readonly error = this.failure.text;
   readonly status = this.notification.text;
+  readonly teamCounts = Array.from(
+    { length: MAX_TEAM_COUNT - MIN_TEAM_COUNT + 1 },
+    (_, index) => index + MIN_TEAM_COUNT,
+  );
+  readonly minimumPlayersPerTeam = MIN_PLAYERS_PER_TEAM;
+  readonly maxPlayerCount = MAX_PLAYER_COUNT;
   playerName = '';
+  teamCount = 2;
   teamNames = [
     this.translation.translate('teams.sunrise'),
     this.translation.translate('teams.moonlight'),
@@ -57,6 +70,11 @@ export class TeamSetup {
     if (!name || name.length > 60) {
       this.notification.clear();
       this.failure.set('errors.playerName');
+      return;
+    }
+    if (this.players().length >= MAX_PLAYER_COUNT) {
+      this.notification.clear();
+      this.failure.set('errors.maximumPlayers', { count: MAX_PLAYER_COUNT });
       return;
     }
     this.players.update((players) => [...players, { id: crypto.randomUUID(), name }]);
@@ -79,32 +97,60 @@ export class TeamSetup {
   }
 
   balance(): void {
+    if (this.players().length < this.teamCount * MIN_PLAYERS_PER_TEAM) {
+      this.failure.set('errors.minimumPlayers', {
+        count: this.teamCount * MIN_PLAYERS_PER_TEAM,
+        teams: this.teamCount,
+      });
+      return;
+    }
     this.teams.set(
       this.teamNames.map((name, index) => ({
         id: `team-${index + 1}`,
         name: name.trim() || this.translation.translate('teams.defaultName', { number: index + 1 }),
-        players: this.players().filter((_, playerIndex) => playerIndex % 2 === index),
+        players: this.players().filter((_, playerIndex) => playerIndex % this.teamCount === index),
       })),
     );
+    this.failure.clear();
     this.notification.set('teams.balanced');
     this.analytics.track('teams_balanced');
+  }
+
+  changeTeamCount(count: number): void {
+    if (!Number.isInteger(count) || count < MIN_TEAM_COUNT || count > MAX_TEAM_COUNT) return;
+    this.teamCount = count;
+    this.teamNames = Array.from(
+      { length: count },
+      (_, index) =>
+        this.teamNames[index] ??
+        this.translation.translate('teams.defaultName', { number: index + 1 }),
+    );
+    this.teams.set([]);
+    this.failure.clear();
   }
 
   movePlayer(id: string): void {
     const teams = this.teams();
     const source = teams.findIndex((team) => team.players.some((player) => player.id === id));
     if (source < 0) return;
+    const destination = (source + 1) % teams.length;
     const player = teams[source].players.find((player) => player.id === id)!;
     this.teams.set(
       teams.map((team, index) => ({
         ...team,
         players:
-          index === source ? team.players.filter((p) => p.id !== id) : [...team.players, player],
+          index === source
+            ? team.players.filter((p) => p.id !== id)
+            : index === destination
+              ? [...team.players, player]
+              : team.players,
       })),
     );
     this.notification.set('teams.moved', {
       name: player.name,
-      team: this.teamNames[1 - source] || teams[1 - source].name,
+      team:
+        this.teamNames[destination].trim() ||
+        this.translation.translate('teams.defaultName', { number: destination + 1 }),
     });
     this.analytics.track('player_moved');
     afterNextRender(
@@ -126,12 +172,14 @@ export class TeamSetup {
         this.teamNames[index].trim() ||
         this.translation.translate('teams.defaultName', { number: index + 1 }),
     }));
-    if (teams.length !== 2 || teams.some((team) => team.players.length < 2)) {
-      this.failure.set('errors.minimumPlayers');
-      return;
-    }
-    if (Math.abs(teams[0].players.length - teams[1].players.length) > 1) {
-      this.failure.set('errors.balance');
+    if (
+      teams.length !== this.teamCount ||
+      teams.some((team) => team.players.length < MIN_PLAYERS_PER_TEAM)
+    ) {
+      this.failure.set('errors.minimumPlayers', {
+        count: this.teamCount * MIN_PLAYERS_PER_TEAM,
+        teams: this.teamCount,
+      });
       return;
     }
     if (

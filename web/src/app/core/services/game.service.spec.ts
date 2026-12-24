@@ -239,7 +239,7 @@ describe('GameService', () => {
     });
   });
 
-  it('validates balanced, nonempty teams and requires 50 unique cards', () => {
+  it('validates team count, minimum roster sizes and unique IDs, then requires 50 unique cards', () => {
     game.newGame();
     expect(() => game.setupTeams([])).toThrow();
     expect(() => game.setupTeams([{ ...teams[0], players: [] }, teams[1]])).toThrow();
@@ -259,6 +259,16 @@ describe('GameService', () => {
       ]),
     ).toThrow();
     expect(() => game.setupTeams([teams[0], { ...teams[1], players: teams[0].players }])).toThrow();
+    expect(() => game.setupTeams(createTeams([2, 2, 2, 2, 2, 2]))).toThrow();
+    expect(() => game.setupTeams(createTeams([2, 2, 2, 2, 2, 2, 2]))).toThrow();
+    game.setupTeams(createTeams([2, 3, 2]));
+    expect(game.state()!.playerIndices).toEqual([0, 0, 0]);
+    game.newGame();
+    game.setupTeams(createTeams([10, 10]));
+    expect(game.state()!.teams.flatMap((team) => team.players)).toHaveLength(20);
+    expect(() => game.setupTeams(createTeams([10, 11]))).toThrow();
+    expect(() => game.setupTeams(createTeams([17, 16]))).toThrow();
+    game.newGame();
     game.setupTeams(teams);
     expect(() => game.startGame({ ...deck, cards: deck.cards.slice(0, 49) })).toThrow();
     expect(() =>
@@ -268,6 +278,26 @@ describe('GameService', () => {
     expect(game.state()!.deck).toHaveLength(50);
     expect(new Set(game.state()!.remainingCardIds).size).toBe(50);
     expect(game.currentCard()).toBeNull();
+  });
+
+  it('alternates across five teams and rotates each clue-giver roster', () => {
+    const fiveTeams = createTeams([2, 2, 2, 2, 3]);
+    game.newGame();
+    game.setupTeams(fiveTeams);
+    game.startGame(deck);
+
+    for (let index = 0; index < fiveTeams.length; index++) {
+      expect(game.activeTeam()!.id).toBe(fiveTeams[index].id);
+      expect(game.activePlayer()!.id).toBe(fiveTeams[index].players[0].id);
+      game.startTurn();
+      game.endTurn();
+    }
+
+    expect(game.activeTeam()!.id).toBe(fiveTeams[0].id);
+    expect(game.activePlayer()!.id).toBe(fiveTeams[0].players[1].id);
+    game = reload();
+    expect(game.invalidSave()).toBe(false);
+    expect(game.state()!.activeTeamIndex).toBe(0);
   });
 
   it('retains unsolved cards and alternates teams and rotates clue givers', () => {

@@ -23,15 +23,18 @@ export function createDeck(
   };
 }
 
-export function createTeams(playerCounts: readonly [number, number] = [2, 2]): Team[] {
-  return ['A', 'B'].map((id, index) => ({
-    id,
-    name: `Team ${id}`,
-    players: Array.from({ length: playerCounts[index] }, (_, player) => ({
-      id: `${id}${player + 1}`,
-      name: `Player ${id}${player + 1}`,
-    })),
-  }));
+export function createTeams(playerCounts: readonly number[] = [2, 2]): Team[] {
+  return playerCounts.map((count, index) => {
+    const id = String.fromCharCode(65 + index);
+    return {
+      id,
+      name: `Team ${id}`,
+      players: Array.from({ length: count }, (_, player) => ({
+        id: `${id}${player + 1}`,
+        name: `Player ${id}${player + 1}`,
+      })),
+    };
+  });
 }
 
 export function prepareGame(game: GameService, deck = createDeck(), teams = createTeams()): void {

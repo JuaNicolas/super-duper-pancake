@@ -58,15 +58,17 @@ export function validGameState(value: unknown): value is GameState {
       (state.phase === 'setup'
         ? state.teams.length === 0 && state.playerIndices.length === 0
         : validTeams(state.teams) &&
-          state.playerIndices.length === 2 &&
+          state.playerIndices.length === state.teams.length &&
           state.playerIndices.every((index) => index === 0))
     );
   }
   if (
     !validTeams(state.teams) ||
     !validCards(state.deck, GAME_CARD_COUNT, GAME_CARD_COUNT) ||
-    ![0, 1].includes(state.activeTeamIndex) ||
-    state.playerIndices.length !== 2 ||
+    !Number.isInteger(state.activeTeamIndex) ||
+    state.activeTeamIndex < 0 ||
+    state.activeTeamIndex >= state.teams.length ||
+    state.playerIndices.length !== state.teams.length ||
     !state.playerIndices.every(
       (index, team) =>
         Number.isInteger(index) && index >= 0 && index < state.teams[team].players.length,
@@ -79,7 +81,7 @@ export function validGameState(value: unknown): value is GameState {
   const deckIds = new Set(state.deck.map((card) => card.id));
   if (state.lastDisplayedCardId != null && !deckIds.has(state.lastDisplayedCardId)) return false;
   const scored = ROUNDS.map(() => new Set<string>());
-  const rotations = [0, 0];
+  const rotations = state.teams.map(() => 0);
   const turnIds = new Set<string>();
   let previousRound = 1;
   let previousEnd = 0;
@@ -172,10 +174,10 @@ export function validGameState(value: unknown): value is GameState {
   };
 
   for (let index = 0; index < state.turns.length; index++) {
-    if (!checkTurn(state.turns[index], false, index % 2)) return false;
+    if (!checkTurn(state.turns[index], false, index % state.teams.length)) return false;
   }
   if (
-    state.activeTeamIndex !== state.turns.length % 2 ||
+    state.activeTeamIndex !== state.turns.length % state.teams.length ||
     state.playerIndices.some(
       (index, team) => index !== rotations[team] % state.teams[team].players.length,
     )

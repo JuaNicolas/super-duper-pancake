@@ -251,7 +251,7 @@ export class GameService {
       ...state,
       phase: 'deck-selection',
       teams: structuredClone(teams),
-      playerIndices: [0, 0],
+      playerIndices: teams.map(() => 0),
     });
     this.analytics.track('teams_configured');
   }
@@ -442,7 +442,7 @@ export class GameService {
       currentCardId: null,
       lastDisplayedCardId: state.currentCardId ?? turn.correctCardIds.at(-1) ?? null,
       playerIndices,
-      activeTeamIndex: (state.activeTeamIndex + 1) % 2,
+      activeTeamIndex: (state.activeTeamIndex + 1) % state.teams.length,
       turns: [
         ...state.turns,
         { ...turn, endedAt: Math.max(turn.startedAt, Math.min(Date.now(), turn.endsAt)) },

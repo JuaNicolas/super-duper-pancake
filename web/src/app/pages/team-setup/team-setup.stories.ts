@@ -10,7 +10,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Real player-name and team-name controls, roster balancing and validation alerts. Empty and invalid states are reached through the same interactions as the application.',
+          'Real player-name and team-name controls, team-count selection, roster balancing and validation alerts. Empty and invalid states are reached through the same interactions as the application.',
       },
     },
   },
@@ -53,18 +53,32 @@ export const Filled: Story = {
     await expect(canvas.getAllByText('2 players', { exact: true })).toHaveLength(2);
     await expect(canvas.getByRole('button', { name: 'Choose a deck' })).toBeEnabled();
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Switch team: Move Alex to other team' }),
+      canvas.getByRole('button', { name: 'Switch team: Move Alex to the next team' }),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Choose a deck' }));
-    await expect(canvas.getByRole('alert')).toHaveTextContent('at least two on each team');
+    await expect(canvas.getByRole('alert')).toHaveTextContent('at least two players per team');
     await userEvent.click(canvas.getByRole('button', { name: 'Remove Alex' }));
     await expect(
-      canvas.queryByRole('button', { name: 'Switch team: Move Alex to other team' }),
+      canvas.queryByRole('button', { name: 'Switch team: Move Alex to the next team' }),
     ).not.toBeInTheDocument();
     await expect(
       canvas.getByRole('button', { name: 'Create / auto-balance teams' }),
     ).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Choose a deck' })).toBeDisabled();
+  },
+};
+export const ThreeTeams: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const name of ['Alex', 'Blair', 'Casey', 'Drew', 'Elliot', 'Frankie']) {
+      await userEvent.type(canvas.getByRole('textbox', { name: 'Player name' }), name);
+      await userEvent.click(canvas.getByRole('button', { name: 'Add player' }));
+    }
+    const count = canvas.getByRole('combobox', { name: 'Number of teams' });
+    await userEvent.selectOptions(count, within(count).getByRole('option', { name: '3' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Create / auto-balance teams' }));
+    await expect(canvas.getAllByText('2 players', { exact: true })).toHaveLength(3);
+    await expect(canvas.getByRole('button', { name: 'Choose a deck' })).toBeEnabled();
   },
 };
 export const Mobile: Story = { globals: mobile };

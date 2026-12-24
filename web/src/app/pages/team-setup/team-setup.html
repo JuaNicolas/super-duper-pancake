@@ -1,6 +1,7 @@
 <p class="eyebrow">{{ 'teams.step' | translate }}</p>
 <h1>{{ 'teams.title' | translate }}</h1>
 <p class="lead">{{ 'teams.lead' | translate }}</p>
+<p>{{ 'teams.playerLimit' | translate: { count: players().length, max: maxPlayerCount } }}</p>
 <form class="actions" (ngSubmit)="addPlayer()">
   <mat-form-field
     ><mat-label>{{ 'teams.playerName' | translate }}</mat-label
@@ -12,7 +13,9 @@
       maxlength="60"
       autocomplete="off"
   /></mat-form-field>
-  <button mat-flat-button type="submit">{{ 'teams.add' | translate }}</button>
+  <button mat-flat-button type="submit" [disabled]="players().length >= maxPlayerCount">
+    {{ 'teams.add' | translate }}
+  </button>
 </form>
 <ul class="player-list">
   @for (player of players(); track player.id) {
@@ -28,6 +31,25 @@
     </li>
   }
 </ul>
+<div class="actions">
+  <mat-form-field>
+    <mat-label>{{ 'teams.count' | translate }}</mat-label>
+    <select
+      matNativeControl
+      name="teamCount"
+      [(ngModel)]="teamCount"
+      (ngModelChange)="changeTeamCount($event)"
+    >
+      @for (count of teamCounts; track count) {
+        <option [ngValue]="count">{{ count }}</option>
+      }
+    </select>
+  </mat-form-field>
+  <p>
+    {{ 'teams.requiredPlayers' | translate: { count: teamCount * minimumPlayersPerTeam } }}
+  </p>
+  <p>{{ 'teams.maximum' | translate }}</p>
+</div>
 <div class="grid two">
   @for (name of teamNames; track $index; let i = $index) {
     <mat-form-field
@@ -36,7 +58,11 @@
     /></mat-form-field>
   }
 </div>
-<button mat-stroked-button [disabled]="players().length < 4" (click)="balance()">
+<button
+  mat-stroked-button
+  [disabled]="players().length < teamCount * minimumPlayersPerTeam"
+  (click)="balance()"
+>
   {{ 'teams.balance' | translate }}
 </button>
 <app-team-selector [teams]="teams()" [names]="teamNames" (playerMoved)="movePlayer($event)" />
@@ -45,7 +71,7 @@
   <p class="error" role="alert">{{ error() }}</p>
 }
 <div class="actions">
-  <button mat-flat-button [disabled]="teams().length !== 2" (click)="continue()">
+  <button mat-flat-button [disabled]="teams().length !== teamCount" (click)="continue()">
     {{ 'teams.choose' | translate }}
   </button>
 </div>

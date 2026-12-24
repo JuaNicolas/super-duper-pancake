@@ -6,8 +6,9 @@ import { TranslatePipe } from '../translate.pipe';
 @Component({
   selector: 'app-team-selector',
   imports: [MatButtonModule, TranslatePipe],
+  styleUrl: './team-selector.scss',
   template: `
-    <section class="grid two">
+    <section class="grid team-grid">
       @for (team of teams(); track team.id; let i = $index) {
         <div class="panel">
           <h2>{{ names()[i] || team.name }}</h2>

@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/test';
 import { createDeck, createGameState } from '../data/factories';
+import { ANALYTICS_CONSENT_KEY } from '../../src/app/core/services/analytics-consent.service';
 
 test.use({
   savedGame: createGameState({
@@ -71,6 +72,10 @@ test('keeps the active turn and scores readable after an orientation change', as
   game,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(
+    (key) => localStorage.setItem(key, JSON.stringify('declined')),
+    ANALYTICS_CONSENT_KEY,
+  );
   await game.goto();
   await game.startTurn();
   await page.setViewportSize({ width: 844, height: 390 });
