@@ -149,6 +149,8 @@ jobs:
         with:
           angular-cache: "true"
       - run: npm run build:ci
+        env:
+          CLARITY_PROJECT_ID: ${{ vars.CLARITY_PROJECT_ID }}
       - run: npm run check:bundle
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

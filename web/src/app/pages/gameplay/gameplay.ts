@@ -13,6 +13,7 @@ import { TranslatePipe } from '../../shared/translate.pipe';
 import { TurnTimer } from './turn-timer/turn-timer';
 import { GameCard } from './game-card/game-card';
 import { TurnConfirmation } from './turn-confirmation/turn-confirmation';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 
 @Component({
   imports: [
@@ -34,6 +35,7 @@ export class Gameplay {
   readonly game = inject(GameService);
   readonly timer = inject(TimerService);
   readonly turnSound = inject(TurnSoundService);
+  private readonly analytics = inject(AnalyticsConsentService);
   private readonly router = inject(Router);
   readonly preparing = signal(false);
   readonly cardCount = GAME_CARD_COUNT;
@@ -78,6 +80,11 @@ export class Gameplay {
   completeCountdown(): void {
     this.game.startTurn();
     this.preparing.set(false);
+  }
+
+  enableSound(): void {
+    this.turnSound.enable();
+    this.analytics.track('sound_enable_requested');
   }
 
   startSwipe(event: TouchEvent): void {

@@ -20,7 +20,7 @@
         } @else {
           <span>{{ 'game.enableNotice' | translate }}</span>
         }
-        <button mat-button type="button" (click)="turnSound.enable()">
+        <button mat-button type="button" (click)="enableSound()">
           {{
             (turnSound.status() === 'unavailable' ? 'game.retry' : 'game.enableSound') | translate
           }}

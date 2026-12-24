@@ -14,6 +14,7 @@ import {
   TranslationService,
 } from '../../core/i18n/translation.service';
 import { TranslatePipe } from '../../shared/translate.pipe';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 
 @Component({
   imports: [
@@ -32,6 +33,7 @@ export class DeckManagement {
   private readonly translation = inject(TranslationService);
   private readonly feedback = translatedMessage();
   private readonly failure = translatedMessage();
+  private readonly analytics = inject(AnalyticsConsentService);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly importButton = viewChild('importButton', {
     read: ElementRef<HTMLButtonElement>,
@@ -66,6 +68,7 @@ export class DeckManagement {
       : deck.name;
     this.characters = deck.cards.map((card) => card.name).join('\n');
     this.feedback.set('decks.loaded');
+    this.analytics.track(deck.builtIn ? 'deck_copy_started' : 'deck_edit_started');
   }
 
   clear(): void {
@@ -75,7 +78,8 @@ export class DeckManagement {
   }
 
   save(): void {
-    this.perform(() => {
+    const editing = this.editingId !== null;
+    const saved = this.perform(() => {
       this.decks.save({
         id: this.editingId ?? crypto.randomUUID(),
         name: this.deckName.trim(),
@@ -90,11 +94,13 @@ export class DeckManagement {
       });
       this.clear();
     }, 'decks.saved');
+    if (saved) this.analytics.track(editing ? 'deck_updated' : 'deck_created');
   }
 
   delete(deck: Deck): void {
     if (window.confirm(this.translation.translate('decks.deleteConfirm', { name: deck.name }))) {
       if (this.perform(() => this.decks.delete(deck.id), 'decks.deleted')) {
+        this.analytics.track('deck_deleted');
         this.heading()?.nativeElement.focus();
       }
     }
@@ -115,6 +121,7 @@ export class DeckManagement {
         });
       } else {
         this.feedback.set('decks.imported');
+        this.analytics.track('deck_imported');
       }
     } catch (error) {
       this.failure.fromError(error, 'errors.deckOperation');
@@ -141,12 +148,14 @@ export class DeckManagement {
         'decks.imported',
       )
     ) {
+      this.analytics.track('deck_imported');
       this.pendingImport.set(null);
       this.importButton()?.nativeElement.focus();
     }
   }
 
   cancelImport(): void {
+    if (this.pendingImport()) this.analytics.track('deck_import_cancelled');
     this.importRevision++;
     this.pendingImport.set(null);
     this.importButton()?.nativeElement.focus();
@@ -182,7 +191,7 @@ export class DeckManagement {
 
   export(deck: Deck): void {
     this.jsonChanged();
-    this.perform(() => {
+    const exported = this.perform(() => {
       this.json = this.decks.exportJson(deck.id);
       const url = URL.createObjectURL(new Blob([this.json], { type: 'application/json' }));
       const link = document.createElement('a');
@@ -191,6 +200,7 @@ export class DeckManagement {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
     }, 'decks.exported');
+    if (exported) this.analytics.track('deck_exported');
   }
 
   private perform(action: () => void, success: TranslationKey): boolean {

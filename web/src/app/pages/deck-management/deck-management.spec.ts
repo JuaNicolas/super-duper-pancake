@@ -5,6 +5,7 @@ import { GameService } from '../../core/services/game.service';
 import { createDeck, createTeams, prepareGame } from '../../testing/game-fixtures';
 import { DeckManagement } from './deck-management';
 import { provideTranslations } from '../../core/i18n/translation.service';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 
 describe('DeckManagement', () => {
   let fixture: ComponentFixture<DeckManagement>;
@@ -60,6 +61,43 @@ describe('DeckManagement', () => {
     );
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   }
+
+  it('tracks completed deck actions without names or contents, not failed saves', () => {
+    const track = vi.spyOn(TestBed.inject(AnalyticsConsentService), 'track');
+    component.deckName = '';
+    component.characters = 'Sensitive character';
+    component.save();
+    expect(track).not.toHaveBeenCalled();
+
+    component.deckName = 'Sensitive deck';
+    component.save();
+    const saved = decks.decks().find((deck) => !deck.builtIn)!;
+    component.edit(saved);
+    component.save();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    component.delete(saved);
+    expect(track.mock.calls).toEqual([
+      ['deck_created'],
+      ['deck_edit_started'],
+      ['deck_updated'],
+      ['deck_deleted'],
+    ]);
+  });
+
+  it('tracks successful imports and exports and cancelled import conflicts', () => {
+    const track = vi.spyOn(TestBed.inject(AnalyticsConsentService), 'track');
+    component.json = JSON.stringify(createDeck(2));
+    component.import();
+    component.import();
+    component.cancelImport();
+    mockDownload();
+    component.export(decks.decks().find((deck) => !deck.builtIn)!);
+    expect(track.mock.calls).toEqual([
+      ['deck_imported'],
+      ['deck_import_cancelled'],
+      ['deck_exported'],
+    ]);
+  });
 
   it('offers a return to deck selection only while choosing a deck', () => {
     game.newGame();

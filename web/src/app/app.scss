@@ -9,6 +9,24 @@ nav {
   flex-wrap: wrap;
 }
 
+.analytics-notice {
+  padding: 1rem;
+  background: #f4f1ff;
+  border-bottom: 2px solid #554394;
+}
+
+.analytics-notice h2,
+.analytics-notice p {
+  margin: 0 0 0.5rem;
+}
+
+.analytics-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
 .recovery-notice {
   padding: 1rem;
   background: #fff3da;

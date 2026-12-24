@@ -1,6 +1,38 @@
 <a class="skip-link" href="#main" tabindex="0" [inert]="countdown.active()">{{
   'app.skip' | translate
 }}</a>
+@if (analytics.enabled && analytics.choice() === 'pending') {
+  <section class="analytics-notice" aria-labelledby="analytics-title" [inert]="countdown.active()">
+    <h2 id="analytics-title">{{ 'analytics.title' | translate }}</h2>
+    <p>{{ 'analytics.description' | translate }}</p>
+    <a
+      href="https://privacy.microsoft.com/privacystatement"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {{ 'analytics.privacy' | translate }}
+    </a>
+    <div class="analytics-actions">
+      <button
+        class="initial-button initial-button--outlined"
+        type="button"
+        (click)="analytics.choose('declined')"
+      >
+        {{ 'analytics.decline' | translate }}
+      </button>
+      <button
+        class="initial-button initial-button--flat"
+        type="button"
+        (click)="analytics.choose('accepted')"
+      >
+        {{ 'analytics.accept' | translate }}
+      </button>
+    </div>
+  </section>
+}
+@if (analytics.error()) {
+  <div class="recovery-notice" role="alert">{{ 'analytics.error' | translate }}</div>
+}
 @if (game.access() !== 'ready') {
   <div class="recovery-notice" role="status" [inert]="countdown.active()">
     {{ (game.access() === 'waiting' ? 'app.waitingForGame' : 'app.lockUnavailable') | translate }}

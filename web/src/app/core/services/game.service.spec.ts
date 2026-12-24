@@ -6,6 +6,7 @@ import { GAME_STORAGE_KEY, GameService } from './game.service';
 import { StorageService } from './storage.service';
 import { TimerService } from './timer.service';
 import { TurnSoundService } from './turn-sound.service';
+import { AnalyticsConsentService } from './analytics-consent.service';
 import { ROUND_RULES, TURN_DURATION_MS } from '../game-rules';
 import { provideTranslations, TranslationService } from '../i18n/translation.service';
 import {
@@ -53,6 +54,51 @@ describe('GameService', () => {
   function finishRound(): void {
     completeRound(game);
   }
+
+  it('tracks successful game actions and milestones without card or player data', () => {
+    const track = vi.spyOn(TestBed.inject(AnalyticsConsentService), 'track');
+    expect(() => game.correct()).toThrow();
+    expect(track).not.toHaveBeenCalled();
+
+    ready();
+    game.startTurn();
+    game.correct();
+    expect(() => game.pass()).toThrow();
+    game.endTurn();
+    expect(track.mock.calls.map(([event]) => event)).toEqual([
+      'game_created',
+      'teams_configured',
+      'game_started',
+      'turn_started',
+      'card_correct',
+      'turn_finished',
+    ]);
+
+    track.mockClear();
+    finishRound();
+    expect(track).toHaveBeenCalledWith('round_completed');
+    game.nextRound();
+    game.startTurn();
+    game.pass();
+    game.miss();
+    expect(track).toHaveBeenCalledWith('round_started');
+    expect(track).toHaveBeenCalledWith('card_passed');
+    expect(track).toHaveBeenCalledWith('card_missed');
+    vi.advanceTimersByTime(TURN_DURATION_MS);
+    expect(track).toHaveBeenCalledWith('turn_expired');
+    expect(track.mock.calls.every((args) => args.length === 1)).toBe(true);
+  });
+
+  it('distinguishes round and game completion', () => {
+    const track = vi.spyOn(TestBed.inject(AnalyticsConsentService), 'track');
+    ready();
+    for (let round = 0; round < 3; round++) {
+      finishRound();
+      if (round < 2) game.nextRound();
+    }
+    expect(track.mock.calls.filter(([event]) => event === 'round_completed')).toHaveLength(2);
+    expect(track.mock.calls.filter(([event]) => event === 'game_completed')).toHaveLength(1);
+  });
 
   describe('documented rule and recovery defects', () => {
     // Convert each expected failure to a normal test when its behavior is fixed or deliberately changed.

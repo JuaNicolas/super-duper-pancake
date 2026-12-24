@@ -4,6 +4,7 @@ import { GameService } from '../../core/services/game.service';
 import { TeamSetup } from './team-setup';
 import { prepareGame } from '../../testing/game-fixtures';
 import { provideTranslations } from '../../core/i18n/translation.service';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 
 describe('TeamSetup', () => {
   let component: TeamSetup;
@@ -38,6 +39,16 @@ describe('TeamSetup', () => {
       component.addPlayer();
     }
   }
+
+  it('tracks roster actions without sending names or invalid attempts', () => {
+    const track = vi.spyOn(TestBed.inject(AnalyticsConsentService), 'track');
+    component.playerName = ' ';
+    component.addPlayer();
+    component.playerName = 'Private name';
+    component.addPlayer();
+    component.removePlayer(component.players()[0].id);
+    expect(track.mock.calls).toEqual([['player_added'], ['player_removed']]);
+  });
 
   it('balances even and odd player counts without losing players', () => {
     addPlayers(5);

@@ -8,6 +8,7 @@ import { LANGUAGE_STORAGE_KEY, provideTranslations } from '../../core/i18n/trans
 import { TranslatedTitleStrategy } from '../../core/i18n/translated-title.strategy';
 import { GameService } from '../../core/services/game.service';
 import { TimerService } from '../../core/services/timer.service';
+import { AnalyticsConsentService } from '../../core/services/analytics-consent.service';
 import { prepareGame } from '../../testing/game-fixtures';
 import { Rules } from '../rules/rules';
 
@@ -35,6 +36,7 @@ describe('Application language settings', () => {
     const game = TestBed.inject(GameService);
     prepareGame(game);
     game.startTurn();
+    const track = vi.spyOn(TestBed.inject(AnalyticsConsentService), 'track');
     const before = structuredClone(game.state());
     const harness = await RouterTestingHarness.create('/settings');
     const loader = TestbedHarnessEnvironment.loader(harness.fixture);
@@ -52,6 +54,7 @@ describe('Application language settings', () => {
     expect(document.documentElement.lang).toBe('es');
     expect(document.title).toBe('Ajustes · Party Cards');
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe(JSON.stringify('es'));
+    expect(track).toHaveBeenCalledWith('language_changed');
     expect(TestBed.inject(Router).url).toBe('/settings');
     expect(game.state()).toEqual(before);
     expect(TestBed.inject(TimerService).running()).toBe(true);
