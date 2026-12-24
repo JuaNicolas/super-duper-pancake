@@ -72,6 +72,7 @@ test('keeps the active turn and scores readable after an orientation change', as
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await game.goto();
+  await page.getByRole('button', { name: 'Decline analytics' }).click();
   await game.startTurn();
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(game.timer).toHaveText('60s');
